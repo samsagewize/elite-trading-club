@@ -1,8 +1,10 @@
 // Per-user card inventory + buy/sell ledger for Elite Trading Club.
 //
 //   GET  /api/inventory                       -> { items, transactions, summary }
-//   POST /api/inventory { action: "buy",  card, quantity, condition, pricePer, fees, shipping, date, note }
-//   POST /api/inventory { action: "sell", card, quantity, condition, pricePer, fees, shipping, date, note }
+//   POST /api/inventory { action: "buy",  card, quantity, condition, pricePer, fees, shipping, date, note, collection }
+//   POST /api/inventory { action: "sell", card, quantity, condition, pricePer, fees, shipping, date, note, collection }
+//   collection is "inventory" (business / for sale) or "stash" (personal);
+//   it defaults to "inventory", including for items saved before it existed.
 //   POST /api/inventory { action: "delete-item", itemId }
 //   POST /api/inventory { action: "update-market", itemId, marketPrice }
 //
@@ -69,7 +71,12 @@ function cleanCard(raw) {
   };
 }
 
-function sameItem(item, card, condition) {
+function collectionOf(v) {
+  return v === "stash" ? "stash" : "inventory";
+}
+
+function sameItem(item, card, condition, collection) {
+  if (collectionOf(item.collection) !== collection) return false;
   if (card.productId && item.productId) {
     return (
       item.productId === card.productId &&
@@ -93,14 +100,26 @@ function summarize(data) {
   let marketValue = 0;
   let marketCostBasis = 0;
   let marketCoverage = 0;
+  const byCollection = {
+    inventory: { units: 0, marketValue: 0, costBasis: 0 },
+    stash: { units: 0, marketValue: 0, costBasis: 0 },
+  };
   for (const it of items) {
+    const bucket = byCollection[collectionOf(it.collection)];
     units += it.quantity;
+    bucket.units += it.quantity;
     costBasis += it.quantity * (it.costBasisPer || 0);
+    bucket.costBasis += it.quantity * (it.costBasisPer || 0);
     if (typeof it.marketPrice === "number") {
       marketValue += it.quantity * it.marketPrice;
+      bucket.marketValue += it.quantity * it.marketPrice;
       marketCostBasis += it.quantity * (it.costBasisPer || 0);
       marketCoverage += 1;
     }
+  }
+  for (const key of Object.keys(byCollection)) {
+    byCollection[key].marketValue = round2(byCollection[key].marketValue);
+    byCollection[key].costBasis = round2(byCollection[key].costBasis);
   }
   let moneyIn = 0;
   let moneyOut = 0;
@@ -131,6 +150,7 @@ function summarize(data) {
       totalBuyCost > 0
         ? round2(((realizedProfit + unrealizedProfit) / totalBuyCost) * 100)
         : null,
+    byCollection,
   };
 }
 
@@ -138,6 +158,8 @@ async function loadData(userId) {
   const data = (await store.readJSON(`inventory/${userId}.json`)) || {};
   data.items = Array.isArray(data.items) ? data.items : [];
   data.transactions = Array.isArray(data.transactions) ? data.transactions : [];
+  for (const it of data.items) it.collection = collectionOf(it.collection);
+  for (const t of data.transactions) t.collection = collectionOf(t.collection);
   return data;
 }
 
@@ -270,9 +292,10 @@ module.exports = async (req, res) => {
     const condition = CONDITIONS.includes(b.condition) ? b.condition : "Near Mint";
     const date = isoDate(b.date);
     const note = str(b.note, 200);
+    const collection = collectionOf(b.collection);
     const now = new Date().toISOString();
 
-    let item = data.items.find((it) => sameItem(it, card, condition));
+    let item = data.items.find((it) => sameItem(it, card, condition, collection));
     let profit = null;
     let total;
 
@@ -295,6 +318,7 @@ module.exports = async (req, res) => {
         item = {
           id: newId(),
           ...card,
+          collection,
           condition,
           quantity: qty,
           costBasisPer: round2(landedPer),
@@ -327,6 +351,7 @@ module.exports = async (req, res) => {
     const txn = {
       id: newId(),
       type: action,
+      collection,
       itemId: item ? item.id : null,
       card: {
         productId: card.productId,
