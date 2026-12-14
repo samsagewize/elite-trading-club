@@ -242,7 +242,7 @@
     var results = await Promise.allSettled([
       api("/api/tcgplayer?id=" + encodeURIComponent(p.id)),
       api("/api/ebay?game=" + encodeURIComponent(state.game) + "&q=" + encodeURIComponent(query)),
-      api("/api/pricecharting?q=" + encodeURIComponent(pcQuery)),
+      api("/api/inventory?action=pricecharting&q=" + encodeURIComponent(pcQuery)),
     ]);
     renderMarket(p, results[0], results[1], results[2]);
     showLogForm();

@@ -10,7 +10,7 @@
 // Prices are never invented here: marketPrice only ever comes from the client
 // passing through a real source value (e.g. TCGplayer market price).
 const crypto = require("crypto");
-const { send } = require("./_lib");
+const { send, fetchWithTimeout, cleanQuery } = require("./_lib");
 const auth = require("./_auth");
 const store = require("./_store");
 
@@ -156,7 +156,68 @@ function readBody(req) {
   return b && typeof b === "object" ? b : {};
 }
 
+// PriceCharting + popular-cards live in this same function (routed via
+// ?action= and a vercel.json rewrite) because the Hobby plan caps a
+// deployment at 12 serverless functions and the site was already at 12.
+async function pricecharting(req, res) {
+  const query = cleanQuery(req.query && req.query.q);
+  if (!query) return send(res, 400, { error: "Enter a card name." });
+  const searchUrl = `https://www.pricecharting.com/search-products?q=${encodeURIComponent(query)}&type=prices`;
+  const token = process.env.PRICECHARTING_API_TOKEN;
+  if (!token) {
+    return send(res, 200, {
+      source: "PriceCharting", configured: false, needsToken: true, searchUrl,
+      message: "PriceCharting live prices need a paid PriceCharting subscription token (PRICECHARTING_API_TOKEN). Tap through to see it on PriceCharting.",
+    });
+  }
+  const pennies = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.round(n) / 100 : null;
+  };
+  try {
+    const url = "https://www.pricecharting.com/api/products?t=" + encodeURIComponent(token) + "&q=" + encodeURIComponent(query);
+    const r = await fetchWithTimeout(url, { headers: { Accept: "application/json" } });
+    if (!r.ok) throw new Error("PriceCharting HTTP " + r.status);
+    const data = await r.json();
+    const p = (Array.isArray(data && data.products) ? data.products : [])[0];
+    if (!p) return send(res, 200, { source: "PriceCharting", configured: true, product: null, searchUrl, message: "No PriceCharting match for that search." }, 3600);
+    return send(res, 200, {
+      source: "PriceCharting", configured: true, searchUrl,
+      product: {
+        id: p.id != null ? String(p.id) : null,
+        name: p["product-name"] || "",
+        console: p["console-name"] || "",
+        ungraded: pennies(p["loose-price"]),
+        graded: pennies(p["graded-price"]),
+        salesVolume: p["sales-volume"] != null && Number.isFinite(Number(p["sales-volume"])) ? Number(p["sales-volume"]) : null,
+      },
+    }, 3600);
+  } catch (e) {
+    console.error("pricecharting failed");
+    return send(res, 200, { source: "PriceCharting", configured: true, product: null, searchUrl, message: "PriceCharting didn't answer. Tap through to check it there." });
+  }
+}
+
+async function popular(req, res) {
+  try {
+    const idx = await store.loadIndex();
+    const all = Object.keys(idx.products).map((id) => ({ id: Number(id), ...idx.products[id] }));
+    const score = (p) => (p.picks || 0) * 2 + (p.searches || 0);
+    const top = all.sort((a, b) => score(b) - score(a)).slice(0, 6);
+    const recent = idx.recent.slice(0, 6)
+      .map((r) => ({ id: r.id, at: r.at, ...(idx.products[r.id] || {}) }))
+      .filter((p) => p.name);
+    return send(res, 200, { popular: top, recent }, 60);
+  } catch (e) {
+    return send(res, 200, { popular: [], recent: [] });
+  }
+}
+
 module.exports = async (req, res) => {
+  const qAction = String((req.query && req.query.action) || "");
+  if (req.method === "GET" && qAction === "pricecharting") return pricecharting(req, res);
+  if (req.method === "GET" && qAction === "popular") return popular(req, res);
+
   const user = await auth.currentUser(req);
   if (!user) return send(res, 401, { error: "Log in to see your inventory." });
 
