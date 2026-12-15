@@ -90,7 +90,7 @@ async function viaGateway(token, image) {
   return JSON.parse(text);
 }
 
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 
 async function viaGemini(key, image) {
   const m = image.match(/^data:(image\/[a-z]+);base64,(.*)$/);
