@@ -1,59 +1,63 @@
-// Per-user card inventory + buy/sell ledger for Elite Trading Club.
+// Per-user card inventory, binders, wishlist + vendor-POS deal ledger
+// for Elite Trading Club (DeckTradr-style buy / sell / trade deals).
 //
-//   GET  /api/inventory                       -> { items, transactions, summary }
-//   POST /api/inventory { action: "buy",  card, quantity, condition, pricePer, fees, shipping, date, note, collection }
-//   POST /api/inventory { action: "sell", card, quantity, condition, pricePer, fees, shipping, date, note, collection }
-//   collection is "inventory" (business / for sale) or "stash" (personal);
-//   it defaults to "inventory", including for items saved before it existed.
-//   POST /api/inventory { action: "delete-item", itemId }
-//   POST /api/inventory { action: "update-market", itemId, marketPrice }
+//   GET  /api/inventory -> { items, transactions, binders, wishlist, summary }
+//   POST { action:"buy"|"sell", card, quantity, condition, pricePer, fees,
+//          shipping, date, note, collection }          (single card)
+//   POST { action:"deal", mode:"buy"|"sell"|"trade",
+//          lines:[{ side:"get"|"give", card, quantity, condition,
+//                   pricePer, collection }],
+//          cashToYou, fees, shipping, date, note }    (whole deal, one save)
+//          trade: "give" lines leave your collection at their trade value,
+//          "get" lines enter it; cashToYou is cash the other person pays
+//          you on top (negative = you pay them).
+//   POST { action:"delete-item", itemId }
+//   POST { action:"update-market", itemId, marketPrice }
+//   POST { action:"move-item", itemId, collection }
+//   POST { action:"binder-create", name }  -> custom binder (collection id)
+//   POST { action:"wishlist-add", card, targetPrice, note }
+//   POST { action:"wishlist-remove", wishId }
 //
-// Auth required. Data lives in private Blob JSON at inventory/<userId>.json.
-// Prices are never invented here: marketPrice only ever comes from the client
-// passing through a real source value (e.g. TCGplayer market price).
+// collection is "inventory" (business / for sale), "stash" (personal), or a
+// custom binder id. Auth required. Data: private Blob inventory/<userId>.json.
+// Prices are never invented: marketPrice only passes through a real source.
 const crypto = require("crypto");
 const { send, fetchWithTimeout, cleanQuery } = require("./_lib");
 const auth = require("./_auth");
 const store = require("./_store");
 
 const CONDITIONS = [
-  "Near Mint",
-  "Lightly Played",
-  "Moderately Played",
-  "Heavily Played",
-  "Damaged",
-  "Graded",
+  "Near Mint", "Lightly Played", "Moderately Played",
+  "Heavily Played", "Damaged", "Graded",
 ];
 
 function round2(n) {
   return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 }
-
 function money(v, fallback) {
   const n = Number(v);
   if (!Number.isFinite(n) || n < 0) return fallback;
   return round2(Math.min(n, 10000000));
 }
-
+function signedMoney(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  return round2(Math.max(-10000000, Math.min(n, 10000000)));
+}
 function quantity(v) {
   const n = Math.floor(Number(v));
   if (!Number.isFinite(n) || n < 1) return null;
   return Math.min(n, 10000);
 }
-
 function str(v, max) {
   return String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
 }
-
 function isoDate(v) {
   const s = String(v || "").slice(0, 10);
   if (/^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s))) return s;
   return new Date().toISOString().slice(0, 10);
 }
-
-function newId() {
-  return crypto.randomBytes(10).toString("hex");
-}
+function newId() { return crypto.randomBytes(10).toString("hex"); }
 
 function cleanCard(raw) {
   const c = raw && typeof raw === "object" ? raw : {};
@@ -71,86 +75,91 @@ function cleanCard(raw) {
   };
 }
 
-function collectionOf(v) {
-  return v === "stash" ? "stash" : "inventory";
+// "inventory" | "stash" | custom binder id (binder ids are hex from newId).
+function collectionOf(v, binders) {
+  const s = str(v, 40);
+  if (s === "stash") return "stash";
+  if (s && s !== "inventory" && Array.isArray(binders) &&
+      binders.some((b) => b.id === s)) return s;
+  return "inventory";
 }
 
 function sameItem(item, card, condition, collection) {
-  if (collectionOf(item.collection) !== collection) return false;
+  if ((item.collection || "inventory") !== collection) return false;
   if (card.productId && item.productId) {
-    return (
-      item.productId === card.productId &&
+    return item.productId === card.productId &&
       item.condition === condition &&
-      (item.variant || "") === (card.variant || "")
-    );
+      (item.variant || "") === (card.variant || "");
   }
-  return (
-    item.name.toLowerCase() === card.name.toLowerCase() &&
+  return item.name.toLowerCase() === card.name.toLowerCase() &&
     (item.number || "") === (card.number || "") &&
     item.condition === condition &&
-    (item.variant || "") === (card.variant || "")
-  );
+    (item.variant || "") === (card.variant || "");
 }
 
 function summarize(data) {
   const items = data.items || [];
   const txns = data.transactions || [];
-  let units = 0;
-  let costBasis = 0;
-  let marketValue = 0;
-  let marketCostBasis = 0;
-  let marketCoverage = 0;
-  const byCollection = {
-    inventory: { units: 0, marketValue: 0, costBasis: 0 },
-    stash: { units: 0, marketValue: 0, costBasis: 0 },
-  };
+  let units = 0, costBasis = 0, marketValue = 0, marketCostBasis = 0, marketCoverage = 0;
+  const byCollection = {};
+  const bucket = (key) => byCollection[key] ||
+    (byCollection[key] = { units: 0, marketValue: 0, costBasis: 0 });
+  bucket("inventory"); bucket("stash");
+  for (const b of data.binders || []) bucket(b.id);
+  const movers = [];
   for (const it of items) {
-    const bucket = byCollection[collectionOf(it.collection)];
-    units += it.quantity;
-    bucket.units += it.quantity;
+    const bk = bucket(it.collection || "inventory");
+    units += it.quantity; bk.units += it.quantity;
     costBasis += it.quantity * (it.costBasisPer || 0);
-    bucket.costBasis += it.quantity * (it.costBasisPer || 0);
+    bk.costBasis += it.quantity * (it.costBasisPer || 0);
     if (typeof it.marketPrice === "number") {
       marketValue += it.quantity * it.marketPrice;
-      bucket.marketValue += it.quantity * it.marketPrice;
+      bk.marketValue += it.quantity * it.marketPrice;
       marketCostBasis += it.quantity * (it.costBasisPer || 0);
       marketCoverage += 1;
+      const pl = round2((it.marketPrice - (it.costBasisPer || 0)) * it.quantity);
+      movers.push({
+        name: it.name, quantity: it.quantity, collection: it.collection || "inventory",
+        marketPrice: it.marketPrice, costBasisPer: it.costBasisPer || 0, pl,
+        plPct: it.costBasisPer > 0
+          ? round2(((it.marketPrice - it.costBasisPer) / it.costBasisPer) * 100) : null,
+      });
     }
   }
   for (const key of Object.keys(byCollection)) {
     byCollection[key].marketValue = round2(byCollection[key].marketValue);
     byCollection[key].costBasis = round2(byCollection[key].costBasis);
   }
-  let moneyIn = 0;
-  let moneyOut = 0;
-  let realizedProfit = 0;
-  let totalBuyCost = 0;
+  let moneyIn = 0, moneyOut = 0, realizedProfit = 0, totalBuyCost = 0;
   for (const t of txns) {
+    // Trade card values are consideration, not cash: only the cash-
+    // difference entry moves money in/out for a trade.
     if (t.type === "buy") {
-      moneyOut += t.total;
+      if (t.dealMode !== "trade") moneyOut += t.total;
       totalBuyCost += t.total;
     } else if (t.type === "sell") {
-      moneyIn += t.total;
+      if (t.dealMode !== "trade") moneyIn += t.total;
       if (typeof t.profit === "number") realizedProfit += t.profit;
+    } else if (t.type === "cash") {
+      if (t.total > 0) moneyIn += t.total; else moneyOut += Math.abs(t.total);
     }
   }
   const unrealizedProfit = marketValue - marketCostBasis;
+  movers.sort((a, b) => Math.abs(b.pl) - Math.abs(a.pl));
   return {
-    units,
-    distinctItems: items.length,
-    costBasis: round2(costBasis),
-    marketValue: round2(marketValue),
-    marketCoverage,
+    units, distinctItems: items.length,
+    costBasis: round2(costBasis), marketValue: round2(marketValue), marketCoverage,
     unrealizedProfit: round2(unrealizedProfit),
     realizedProfit: round2(realizedProfit),
-    moneyIn: round2(moneyIn),
-    moneyOut: round2(moneyOut),
+    moneyIn: round2(moneyIn), moneyOut: round2(moneyOut),
     totalBuyCost: round2(totalBuyCost),
-    roiPct:
-      totalBuyCost > 0
-        ? round2(((realizedProfit + unrealizedProfit) / totalBuyCost) * 100)
-        : null,
+    roiPct: totalBuyCost > 0
+      ? round2(((realizedProfit + unrealizedProfit) / totalBuyCost) * 100) : null,
     byCollection,
+    topMovers: movers.slice(0, 5),
+    wishlistCount: (data.wishlist || []).length,
+    wishlistTargetTotal: round2((data.wishlist || [])
+      .reduce((s, w) => s + (w.targetPrice || 0), 0)),
   };
 }
 
@@ -158,24 +167,107 @@ async function loadData(userId) {
   const data = (await store.readJSON(`inventory/${userId}.json`)) || {};
   data.items = Array.isArray(data.items) ? data.items : [];
   data.transactions = Array.isArray(data.transactions) ? data.transactions : [];
-  for (const it of data.items) it.collection = collectionOf(it.collection);
-  for (const t of data.transactions) t.collection = collectionOf(t.collection);
+  data.binders = Array.isArray(data.binders) ? data.binders.slice(0, 50) : [];
+  data.wishlist = Array.isArray(data.wishlist) ? data.wishlist : [];
+  for (const it of data.items) it.collection = collectionOf(it.collection, data.binders);
+  for (const t of data.transactions) {
+    if (t.type !== "cash") t.collection = collectionOf(t.collection, data.binders);
+  }
   return data;
 }
-
 async function saveData(userId, data) {
   data.updatedAt = new Date().toISOString();
-  // Keep the ledger bounded; inventory itself is never trimmed.
   data.transactions = data.transactions.slice(0, 2000);
+  data.wishlist = data.wishlist.slice(0, 500);
   await store.writeJSON(`inventory/${userId}.json`, data);
 }
-
 function readBody(req) {
   let b = req.body;
-  if (typeof b === "string") {
-    try { b = JSON.parse(b); } catch { b = {}; }
-  }
+  if (typeof b === "string") { try { b = JSON.parse(b); } catch { b = {}; } }
   return b && typeof b === "object" ? b : {};
+}
+function payload(data, extra) {
+  return Object.assign({
+    ok: true, items: data.items, transactions: data.transactions,
+    binders: data.binders, wishlist: data.wishlist, summary: summarize(data),
+  }, extra || {});
+}
+
+// One buy line -> inventory merge + ledger entry. extraCost = this line's
+// share of deal fees/shipping, folded into cost basis.
+function applyBuy(data, line, ctx) {
+  const { card, qty, condition, pricePer, collection } = line;
+  const total = round2(qty * pricePer + (line.extraCost || 0));
+  const landedPer = total / qty;
+  let item = data.items.find((it) => sameItem(it, card, condition, collection));
+  if (item) {
+    const oldQty = item.quantity;
+    item.costBasisPer = round2(
+      (oldQty * (item.costBasisPer || 0) + qty * landedPer) / (oldQty + qty));
+    item.quantity = oldQty + qty;
+    if (card.marketPrice !== null) {
+      item.marketPrice = card.marketPrice; item.marketUpdatedAt = ctx.now;
+    }
+    if (!item.image && card.image) item.image = card.image;
+  } else {
+    item = {
+      id: newId(), ...card, collection, condition, quantity: qty,
+      costBasisPer: round2(landedPer),
+      marketUpdatedAt: card.marketPrice !== null ? ctx.now : null,
+      createdAt: ctx.now,
+    };
+    data.items.unshift(item);
+  }
+  return {
+    id: newId(), type: "buy", dealId: ctx.dealId, dealMode: ctx.dealMode,
+    collection, itemId: item.id,
+    card: pickCard(card), condition, quantity: qty, pricePer,
+    fees: round2(line.extraCost || 0), shipping: 0, total, profit: null,
+    date: ctx.date, note: ctx.note, createdAt: ctx.now,
+  };
+}
+
+// One sell/give line -> inventory decrement + realized profit when the
+// cost basis is fully known; overselling records the sale, profit unknown.
+function applySell(data, line, ctx) {
+  const { card, qty, condition, pricePer, collection } = line;
+  const total = round2(qty * pricePer - (line.extraCost || 0));
+  const item = data.items.find((it) => sameItem(it, card, condition, collection));
+  let profit = null;
+  if (item) {
+    const ownedQty = Math.min(qty, item.quantity);
+    if (ownedQty === qty) profit = round2(total - (item.costBasisPer || 0) * qty);
+    item.quantity -= ownedQty;
+    if (item.quantity <= 0) data.items = data.items.filter((it) => it.id !== item.id);
+  }
+  return {
+    id: newId(), type: "sell", dealId: ctx.dealId, dealMode: ctx.dealMode,
+    collection, itemId: item ? item.id : null,
+    card: pickCard(card), condition, quantity: qty, pricePer,
+    fees: round2(line.extraCost || 0), shipping: 0, total, profit,
+    date: ctx.date, note: ctx.note, createdAt: ctx.now,
+  };
+}
+function pickCard(card) {
+  return {
+    productId: card.productId, game: card.game, name: card.name, set: card.set,
+    number: card.number, variant: card.variant, image: card.image,
+  };
+}
+
+function cleanLine(raw, binders) {
+  const l = raw && typeof raw === "object" ? raw : {};
+  const card = cleanCard(l.card);
+  const qty = quantity(l.quantity);
+  const pricePer = money(l.pricePer, null);
+  if (!card.name || !qty || pricePer === null) return null;
+  return {
+    side: l.side === "give" ? "give" : "get",
+    card, qty, pricePer,
+    condition: CONDITIONS.includes(l.condition) ? l.condition : "Near Mint",
+    collection: collectionOf(l.collection, binders),
+    extraCost: 0,
+  };
 }
 
 // PriceCharting + popular-cards live in this same function (routed via
@@ -245,143 +337,167 @@ module.exports = async (req, res) => {
 
   try {
     const data = await loadData(user.id);
-
-    if (req.method === "GET") {
-      return send(res, 200, {
-        items: data.items,
-        transactions: data.transactions,
-        summary: summarize(data),
-      });
-    }
+    if (req.method === "GET") return send(res, 200, payload(data));
     if (req.method !== "POST") return send(res, 405, { error: "Use GET or POST" });
 
     const b = readBody(req);
     const action = String(b.action || "");
+    const now = new Date().toISOString();
 
     if (action === "delete-item") {
       const before = data.items.length;
       data.items = data.items.filter((it) => it.id !== String(b.itemId || ""));
       if (data.items.length === before) return send(res, 404, { error: "That item is already gone." });
       await saveData(user.id, data);
-      return send(res, 200, { ok: true, items: data.items, transactions: data.transactions, summary: summarize(data) });
+      return send(res, 200, payload(data));
     }
-
     if (action === "update-market") {
       const item = data.items.find((it) => it.id === String(b.itemId || ""));
       if (!item) return send(res, 404, { error: "That item is already gone." });
       const mp = money(b.marketPrice, null);
       if (mp === null) return send(res, 400, { error: "No market price to save." });
       item.marketPrice = mp;
-      item.marketUpdatedAt = new Date().toISOString();
+      item.marketUpdatedAt = now;
       await saveData(user.id, data);
-      return send(res, 200, { ok: true, items: data.items, transactions: data.transactions, summary: summarize(data) });
+      return send(res, 200, payload(data));
     }
-
-    if (action !== "buy" && action !== "sell") {
-      return send(res, 400, { error: "Unknown action." });
-    }
-
-    const card = cleanCard(b.card);
-    if (!card.name) return send(res, 400, { error: "Which card is this? Add a name first." });
-    const qty = quantity(b.quantity);
-    if (!qty) return send(res, 400, { error: "Quantity needs to be at least 1." });
-    const pricePer = money(b.pricePer, null);
-    if (pricePer === null) return send(res, 400, { error: "Enter the price per card." });
-    const fees = money(b.fees, 0);
-    const shipping = money(b.shipping, 0);
-    const condition = CONDITIONS.includes(b.condition) ? b.condition : "Near Mint";
-    const date = isoDate(b.date);
-    const note = str(b.note, 200);
-    const collection = collectionOf(b.collection);
-    const now = new Date().toISOString();
-
-    let item = data.items.find((it) => sameItem(it, card, condition, collection));
-    let profit = null;
-    let total;
-
-    if (action === "buy") {
-      total = round2(qty * pricePer + fees + shipping);
-      // Cost basis per card includes fees/shipping spread across the buy.
-      const landedPer = total / qty;
-      if (item) {
-        const oldQty = item.quantity;
-        item.costBasisPer = round2(
-          (oldQty * (item.costBasisPer || 0) + qty * landedPer) / (oldQty + qty)
-        );
-        item.quantity = oldQty + qty;
-        if (card.marketPrice !== null) {
-          item.marketPrice = card.marketPrice;
-          item.marketUpdatedAt = now;
-        }
-        if (!item.image && card.image) item.image = card.image;
+    if (action === "move-item") {
+      const item = data.items.find((it) => it.id === String(b.itemId || ""));
+      if (!item) return send(res, 404, { error: "That item is already gone." });
+      const dest = collectionOf(b.collection, data.binders);
+      const clash = data.items.find((it) => it.id !== item.id &&
+        sameItem(it, item, item.condition, dest));
+      if (clash) {
+        const totalQty = clash.quantity + item.quantity;
+        clash.costBasisPer = round2(
+          (clash.quantity * (clash.costBasisPer || 0) +
+           item.quantity * (item.costBasisPer || 0)) / totalQty);
+        clash.quantity = totalQty;
+        data.items = data.items.filter((it) => it.id !== item.id);
       } else {
-        item = {
-          id: newId(),
-          ...card,
-          collection,
-          condition,
-          quantity: qty,
-          costBasisPer: round2(landedPer),
-          marketUpdatedAt: card.marketPrice !== null ? now : null,
-          createdAt: now,
-        };
-        data.items.unshift(item);
+        item.collection = dest;
       }
-    } else {
-      total = round2(qty * pricePer - fees - shipping);
-      if (item) {
-        const ownedQty = Math.min(qty, item.quantity);
-        const costKnown = ownedQty === qty;
-        profit = costKnown
-          ? round2(total - (item.costBasisPer || 0) * qty)
-          : null;
-        item.quantity -= ownedQty;
-        if (item.quantity <= 0) {
-          data.items = data.items.filter((it) => it.id !== item.id);
-        }
-        if (!costKnown && !note) {
-          // Selling more than the dashboard knows about: still record it,
-          // but don't pretend we know the profit.
-        }
-      } else {
-        profit = null;
-      }
+      await saveData(user.id, data);
+      return send(res, 200, payload(data));
+    }
+    if (action === "binder-create") {
+      const name = str(b.name, 40);
+      if (!name) return send(res, 400, { error: "Name the binder first." });
+      if (data.binders.length >= 50) return send(res, 400, { error: "That's a lot of binders — 50 max." });
+      const existing = data.binders.find(
+        (x) => x.name.toLowerCase() === name.toLowerCase());
+      const binder = existing || { id: newId(), name, createdAt: now };
+      if (!existing) data.binders.push(binder);
+      await saveData(user.id, data);
+      return send(res, 200, payload(data, { binder }));
+    }
+    if (action === "wishlist-add") {
+      const card = cleanCard(b.card);
+      if (!card.name) return send(res, 400, { error: "Which card is this? Add a name first." });
+      const dupe = data.wishlist.find((w) =>
+        (card.productId && w.card.productId === card.productId) ||
+        (w.card.name.toLowerCase() === card.name.toLowerCase() &&
+         (w.card.number || "") === (card.number || "")));
+      const wish = {
+        id: dupe ? dupe.id : newId(), card,
+        targetPrice: money(b.targetPrice, null),
+        note: str(b.note, 200), createdAt: dupe ? dupe.createdAt : now,
+      };
+      data.wishlist = [wish, ...data.wishlist.filter((w) => w.id !== wish.id)];
+      await saveData(user.id, data);
+      return send(res, 200, payload(data, { wish }));
+    }
+    if (action === "wishlist-remove") {
+      const before = data.wishlist.length;
+      data.wishlist = data.wishlist.filter((w) => w.id !== String(b.wishId || ""));
+      if (data.wishlist.length === before) return send(res, 404, { error: "That wishlist card is already gone." });
+      await saveData(user.id, data);
+      return send(res, 200, payload(data));
     }
 
-    const txn = {
-      id: newId(),
-      type: action,
-      collection,
-      itemId: item ? item.id : null,
-      card: {
-        productId: card.productId,
-        game: card.game,
-        name: card.name,
-        set: card.set,
-        number: card.number,
-        variant: card.variant,
-        image: card.image,
-      },
-      condition,
-      quantity: qty,
-      pricePer,
-      fees,
-      shipping,
-      total,
-      profit,
-      date,
-      note,
-      createdAt: now,
-    };
-    data.transactions.unshift(txn);
-    await saveData(user.id, data);
-    return send(res, 200, {
-      ok: true,
-      transaction: txn,
-      items: data.items,
-      transactions: data.transactions,
-      summary: summarize(data),
-    });
+    if (action === "buy" || action === "sell") {
+      const line = cleanLine({
+        side: action === "buy" ? "get" : "give",
+        card: b.card, quantity: b.quantity, condition: b.condition,
+        pricePer: b.pricePer, collection: b.collection,
+      }, data.binders);
+      if (!line) return send(res, 400, { error: "Check the card, quantity and price per card." });
+      line.extraCost = round2(money(b.fees, 0) + money(b.shipping, 0));
+      const ctx = {
+        dealId: null, dealMode: action, date: isoDate(b.date),
+        note: str(b.note, 200), now,
+      };
+      const txn = action === "buy" ? applyBuy(data, line, ctx) : applySell(data, line, ctx);
+      txn.fees = money(b.fees, 0);
+      txn.shipping = money(b.shipping, 0);
+      data.transactions.unshift(txn);
+      await saveData(user.id, data);
+      return send(res, 200, payload(data, { transaction: txn }));
+    }
+
+    if (action === "deal") {
+      const mode = ["buy", "sell", "trade"].includes(b.mode) ? b.mode : null;
+      if (!mode) return send(res, 400, { error: "Pick buy, sell or trade." });
+      const rawLines = Array.isArray(b.lines) ? b.lines.slice(0, 50) : [];
+      const lines = rawLines.map((l) => cleanLine(l, data.binders));
+      if (!lines.length || lines.some((l) => !l)) {
+        return send(res, 400, { error: "Every card in the deal needs a name, quantity and price." });
+      }
+      if (mode === "buy") lines.forEach((l) => { l.side = "get"; });
+      if (mode === "sell") lines.forEach((l) => { l.side = "give"; });
+      if (mode === "trade" &&
+          (!lines.some((l) => l.side === "get") || !lines.some((l) => l.side === "give"))) {
+        return send(res, 400, { error: "A trade needs cards on both sides." });
+      }
+      // Fees/shipping spread across lines by value (evenly if all $0).
+      const extras = round2(money(b.fees, 0) + money(b.shipping, 0));
+      if (extras > 0) {
+        const gross = lines.reduce((s, l) => s + l.qty * l.pricePer, 0);
+        let assigned = 0;
+        lines.forEach((l, i) => {
+          l.extraCost = i === lines.length - 1
+            ? round2(extras - assigned)
+            : round2(gross > 0 ? extras * (l.qty * l.pricePer) / gross
+                               : extras / lines.length);
+          assigned = round2(assigned + l.extraCost);
+        });
+      }
+      const ctx = {
+        dealId: newId(), dealMode: mode, date: isoDate(b.date),
+        note: str(b.note, 200), now,
+      };
+      // Give-side first so a trade never merges into a card leaving the
+      // same collection in the same deal.
+      const ordered = [...lines.filter((l) => l.side === "give"),
+                       ...lines.filter((l) => l.side === "get")];
+      const txns = ordered.map((l) =>
+        l.side === "get" ? applyBuy(data, l, ctx) : applySell(data, l, ctx));
+      const cashToYou = mode === "trade" ? signedMoney(b.cashToYou) : 0;
+      if (cashToYou !== 0) {
+        txns.push({
+          id: newId(), type: "cash", dealId: ctx.dealId, dealMode: mode,
+          collection: null, itemId: null,
+          card: { productId: null, game: "pokemon", name: "Cash difference",
+                  set: "", number: "", variant: "", image: "" },
+          condition: "", quantity: 1, pricePer: Math.abs(cashToYou),
+          fees: 0, shipping: 0, total: cashToYou, profit: null,
+          date: ctx.date, note: ctx.note, createdAt: now,
+        });
+      }
+      data.transactions = [...txns, ...data.transactions];
+      await saveData(user.id, data);
+      const getTotal = round2(lines.filter((l) => l.side === "get")
+        .reduce((s, l) => s + l.qty * l.pricePer, 0));
+      const giveTotal = round2(lines.filter((l) => l.side === "give")
+        .reduce((s, l) => s + l.qty * l.pricePer, 0));
+      return send(res, 200, payload(data, {
+        deal: { id: ctx.dealId, mode, getTotal, giveTotal, cashToYou,
+                fees: money(b.fees, 0), shipping: money(b.shipping, 0),
+                transactions: txns },
+      }));
+    }
+
+    return send(res, 400, { error: "Unknown action." });
   } catch (e) {
     console.error("inventory failed", e && e.message);
     return send(res, 500, { error: "Couldn't save that right now. Try again." });
@@ -391,3 +507,6 @@ module.exports = async (req, res) => {
 // Exported for tests.
 module.exports.summarize = summarize;
 module.exports.cleanCard = cleanCard;
+module.exports.applyBuy = applyBuy;
+module.exports.applySell = applySell;
+module.exports.cleanLine = cleanLine;

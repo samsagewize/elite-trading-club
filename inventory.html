@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Inventory · Elite Trading Club</title>
-  <meta name="description" content="Scan a card, see the market, log the buy or sell, and track your inventory and profit.">
+  <meta name="description" content="Scan cards into a buy, sell or trade deal. See recent solds, make the offer, and track your collection and profit.">
   <link rel="canonical" href="https://elite-trading-club.vercel.app/inventory">
   <meta name="theme-color" content="#0b0b0f">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
@@ -12,7 +12,7 @@
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/styles.css?v=8">
   <style>
-    /* Inventory-only bits, in the site's own language. One step per screen. */
+    /* DeckTradr-style vendor POS, in the site's own language. One step per screen. */
     .hidden{display:none!important}
     .topbar{display:flex;align-items:center;gap:4px;width:min(480px,100%);margin:0 auto;
       padding:6px 12px 6px 16px;border-bottom:1px solid var(--line);
@@ -22,13 +22,8 @@
     .ghost-link img{width:30px;height:auto}
     .topbar .tabs{position:static;flex:1;width:auto;margin:0;padding:4px 0;border-bottom:0;background:transparent;
       -webkit-backdrop-filter:none;backdrop-filter:none}
-    .screen{animation:fadein .25s ease}
+    .screen{animation:fadein .25s ease;padding-bottom:96px}
     @keyframes fadein{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-    .steps{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:14px 0 2px;
-      color:var(--muted);font-size:.78rem;font-weight:650;letter-spacing:.04em}
-    .steps span{padding:4px 10px;border:1px solid transparent;border-radius:999px}
-    .steps span.on{color:var(--gold-ink);background:var(--gold)}
-    .steps span.done{color:var(--gold);border-color:var(--line)}
     .who{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;
       color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}
     .who:empty{min-height:0}
@@ -40,15 +35,29 @@
     .back{border:0;background:transparent;color:var(--cyan);font:inherit;font-weight:600;
       font-size:.92rem;padding:8px 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
     .question{font-size:1.35rem;font-weight:800;line-height:1.25;margin:22px 0 4px}
+    /* mode picker */
+    .modes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0 4px}
+    .modes button{min-height:58px;border-radius:14px;border:1px solid var(--line);
+      background:transparent;color:var(--text);font:inherit;font-weight:750;font-size:.95rem;
+      cursor:pointer;-webkit-tap-highlight-color:transparent;padding:8px 4px}
+    .modes button small{display:block;font-weight:500;font-size:.7rem;color:var(--muted);margin-top:2px}
+    .modes button.sel{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+    .modes button.sel small{color:var(--gold-ink);opacity:.75}
+    .side-toggle{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 0}
+    .side-toggle button{min-height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.14);
+      background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:.9rem;cursor:pointer}
+    .side-toggle button.sel{border-color:var(--cyan);color:var(--cyan);background:rgba(59,184,240,.08)}
     .big-choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 6px}
-    .big-choices button{min-height:64px;border-radius:16px;border:1px solid var(--gold);
-      background:transparent;color:var(--gold);font:inherit;font-weight:750;font-size:1.02rem;
+    .big-choices button{min-height:60px;border-radius:16px;border:1px solid var(--gold);
+      background:transparent;color:var(--gold);font:inherit;font-weight:750;font-size:1rem;
       cursor:pointer;-webkit-tap-highlight-color:transparent;padding:10px}
     .big-choices button small{display:block;font-weight:500;font-size:.8rem;color:var(--muted);margin-top:3px}
     .big-choices button.sel{background:var(--gold);color:var(--gold-ink)}
     .big-choices button.sel small{color:var(--gold-ink);opacity:.75}
-    .continue{width:100%;margin-top:18px}
+    .continue{width:100%;margin-top:16px}
     .continue:disabled{opacity:.45}
+    .ghost-wide{width:100%;margin-top:10px}
+    /* matches / review */
     #matches{display:grid;gap:6px;margin-top:8px}
     #matches .match{display:grid;grid-template-columns:44px 1fr auto;column-gap:10px;align-items:center}
     #matches .match img{grid-row:1/3}
@@ -68,9 +77,40 @@
     .estimate{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
       margin-top:12px;padding:13px;border:1px solid var(--line);border-radius:12px;background:#121217}
     .estimate .amt{font-size:1.5rem;font-weight:800;color:var(--gold);white-space:nowrap}
-    .log-form select{width:100%;min-height:46px;padding:0 12px;border-radius:12px;
+    /* offer presets */
+    .presets{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 2px}
+    .presets button{min-height:42px;padding:0 14px;border-radius:999px;
+      border:1px solid rgba(255,255,255,.16);background:transparent;color:var(--text);
+      font:inherit;font-weight:700;font-size:.88rem;cursor:pointer;-webkit-tap-highlight-color:transparent}
+    .presets button.sel{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+    .presets .pct-custom{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:.88rem}
+    .presets .pct-custom input{width:64px;min-height:42px;padding:0 8px;border-radius:999px;
+      border:1px solid rgba(255,255,255,.16);background:#14141a;color:var(--text);font:inherit;font-size:16px;text-align:center}
+    .log-form select,.deal-form select{width:100%;min-height:46px;padding:0 12px;border-radius:12px;
       border:1px solid rgba(255,255,255,.1);background:#14141a;color:var(--text);font:inherit;font-size:16px}
     .price-input{font-size:1.3rem!important;font-weight:750}
+    /* deal cart */
+    .deal-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));
+      width:min(448px,calc(100% - 24px));z-index:20;display:flex;align-items:center;gap:12px;
+      padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:#15151c;
+      box-shadow:0 10px 30px rgba(0,0,0,.5);cursor:pointer;font:inherit;color:var(--text);text-align:left}
+    .deal-bar .db-main{flex:1;min-width:0}
+    .deal-bar .db-title{font-weight:800;font-size:.95rem}
+    .deal-bar .db-sub{color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}
+    .deal-bar .db-total{font-weight:800;color:var(--gold);font-size:1.05rem;white-space:nowrap}
+    .line{display:flex;gap:10px;align-items:center;padding:10px 8px;border-radius:12px;
+      border:1px solid rgba(255,255,255,.07);background:#14141a;margin-top:8px}
+    .line img{width:40px;height:56px;object-fit:cover;border-radius:4px;flex-shrink:0;background:#1c1c22}
+    .line .nm{font-weight:650;font-size:.93rem;overflow-wrap:anywhere}
+    .line .meta{color:var(--muted);font-size:.78rem;overflow-wrap:anywhere}
+    .line .nums{font-size:.85rem;margin-top:2px}
+    .line .nums .offer{color:var(--gold);font-weight:750}
+    .qty-ctl{display:flex;align-items:center;gap:8px;margin-top:6px}
+    .qty-ctl button{width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.18);
+      background:transparent;color:var(--text);font:inherit;font-weight:800;cursor:pointer}
+    .line .rm{margin-left:auto;align-self:flex-start}
+    .totals{margin-top:16px;padding:13px;border:1px solid var(--line);border-radius:12px;background:#121217}
+    /* tiles / collection */
     .tile{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
       padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:.92rem}
     .tile:last-child{border-bottom:0}
@@ -83,7 +123,9 @@
     .item .nm{font-weight:650;font-size:.95rem;overflow-wrap:anywhere}
     .item .meta{color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}
     .item .nums{font-size:.85rem;margin-top:3px}
-    .item .acts{display:flex;gap:14px;margin-top:6px}
+    .item .acts{display:flex;flex-wrap:wrap;gap:14px;margin-top:6px;align-items:center}
+    .item .acts select{min-height:34px;border-radius:8px;border:1px solid rgba(255,255,255,.12);
+      background:#14141a;color:var(--muted);font:inherit;font-size:.82rem;padding:0 6px}
     .btn.ghost{border:0;background:transparent;color:var(--cyan);font:inherit;font-weight:600;
       font-size:.88rem;padding:4px 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
     .btn.ghost.danger{color:var(--muted)}
@@ -93,6 +135,8 @@
     .pill{font-size:.68rem;font-weight:700;letter-spacing:.06em;border-radius:6px;padding:2px 6px;vertical-align:1px}
     .pill.buy{color:var(--gold);border:1px solid var(--line)}
     .pill.sell{color:var(--cyan);border:1px solid rgba(59,184,240,.4)}
+    .pill.trade{color:#8fe3b0;border:1px solid rgba(95,211,141,.4)}
+    .pill.cash{color:var(--muted);border:1px solid rgba(255,255,255,.2)}
     .dash-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
     .auth-btns{display:grid;gap:8px;margin-top:14px}
     .auth-btns .ghost-btn{width:100%}
@@ -100,6 +144,9 @@
       border:2px solid var(--gold);display:flex;align-items:center;justify-content:center}
     .done-mark svg{width:28px;height:28px;stroke:var(--gold)}
     .recap{margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:12px;background:#121217}
+    .binder-row{display:flex;gap:8px;margin-top:10px}
+    .binder-row input{flex:1;min-height:44px;padding:0 12px;border-radius:12px;
+      border:1px solid rgba(255,255,255,.1);background:#14141a;color:var(--text);font:inherit;font-size:16px;min-width:0}
   </style>
 </head>
 <body>
@@ -119,18 +166,24 @@
   </div>
 
   <main class="page search-page">
-    <div class="steps" id="steps" aria-hidden="true">
-      <span data-step="1">1 · Scan</span>
-      <span data-step="2">2 · Buy / Sell</span>
-      <span data-step="3">3 · Where</span>
-      <span data-step="4">Done</span>
-    </div>
 
-    <!-- STEP 1 · SCAN -->
-    <section class="screen" id="screen-scan">
+    <!-- HOME · MODE + SCAN -->
+    <section class="screen" id="screen-home">
       <div class="who" id="who"></div>
       <h1 class="fade search-title">Scan a card</h1>
-      <p class="tagline fade">See the market. Log the buy or sell.<br>Know your profit.</p>
+      <p class="tagline fade" id="modeTagline">Buying? Scan their cards, offer a % of market, done.</p>
+
+      <div class="modes" role="radiogroup" aria-label="Deal mode">
+        <button type="button" data-mode="buy" role="radio" aria-checked="true">Buy<small>they sell to you</small></button>
+        <button type="button" data-mode="sell" role="radio" aria-checked="false">Sell<small>from your stock</small></button>
+        <button type="button" data-mode="trade" role="radio" aria-checked="false">Trade<small>cards + cash</small></button>
+        <button type="button" data-mode="collection" role="radio" aria-checked="false">Collection<small>binders + value</small></button>
+      </div>
+
+      <div class="side-toggle hidden" id="sideToggle" role="radiogroup" aria-label="Trade side">
+        <button type="button" data-side="get" role="radio" aria-checked="true">Scanning: you get</button>
+        <button type="button" data-side="give" role="radio" aria-checked="false">Scanning: you give</button>
+      </div>
 
       <div class="snap fade">
         <label class="ig-btn snap-btn" for="photoInput">
@@ -142,7 +195,7 @@
         <input id="photoInput" type="file" accept="image/*" capture="environment" hidden>
         <label class="text-btn" for="uploadInput"><span>or upload a photo</span></label>
         <input id="uploadInput" type="file" accept="image/*" hidden>
-        <p class="hint center">Fill the frame and avoid glare.</p>
+        <p class="hint center">Fill the frame and avoid glare. Scan as many as the deal needs.</p>
       </div>
 
       <div id="photoPreview"></div>
@@ -160,11 +213,16 @@
           <button type="button" class="chip" role="radio" aria-checked="false" data-game="onepiece">One Piece</button>
         </div>
       </div>
+
+      <section class="block hidden" id="sellFromBox">
+        <h2 class="block-title">Sell from your inventory</h2>
+        <div id="sellFromList"></div>
+      </section>
     </section>
 
-    <!-- STEP 2 · CARD, MARKET, BUY/SELL -->
+    <!-- REVIEW · MATCH, RECENT SOLDS, OFFER -->
     <section class="screen hidden" id="screen-card">
-      <button type="button" class="back" id="backToScan">‹ Scan a different card</button>
+      <button type="button" class="back" id="backToHome">‹ Scan a different card</button>
       <div id="identifyNote"></div>
       <div id="matchBox" class="hidden">
         <h2 class="block-title">Which exact card is it?</h2>
@@ -172,23 +230,12 @@
       </div>
       <div id="cardMarket" class="hidden">
         <div id="marketCard"></div>
+        <h2 class="block-title" style="margin-top:18px">Recent solds</h2>
         <div id="sources"></div>
         <div id="estimate"></div>
 
-        <h2 class="question">Did you buy it or sell it?</h2>
-        <div class="big-choices">
-          <button id="buyBtn" type="button">I bought it</button>
-          <button id="sellBtn" type="button">I sold it</button>
-        </div>
-
         <div class="log-form">
-          <label class="flab" for="fPrice" id="fPriceLabel">For how much? ($ per card)</label>
-          <input id="fPrice" class="price-input" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
           <div class="row2">
-            <div>
-              <label class="flab" for="fQty">Quantity</label>
-              <input id="fQty" type="number" min="1" step="1" value="1" inputmode="numeric">
-            </div>
             <div>
               <label class="flab" for="fCondition">Condition</label>
               <select id="fCondition">
@@ -196,38 +243,72 @@
                 <option>Heavily Played</option><option>Damaged</option><option>Graded</option>
               </select>
             </div>
-          </div>
-          <button type="button" class="back" id="moreToggle" aria-expanded="false">More details (fees, shipping, date, note)</button>
-          <div id="moreDetails" class="hidden">
-            <div class="row2">
-              <div>
-                <label class="flab" for="fFees">Fees ($)</label>
-                <input id="fFees" type="number" min="0" step="0.01" value="0" inputmode="decimal">
-              </div>
-              <div>
-                <label class="flab" for="fShip">Shipping ($)</label>
-                <input id="fShip" type="number" min="0" step="0.01" value="0" inputmode="decimal">
-              </div>
+            <div>
+              <label class="flab" for="fQty">Quantity</label>
+              <input id="fQty" type="number" min="1" step="1" value="1" inputmode="numeric">
             </div>
-            <label class="flab" for="fDate">Date</label>
-            <input id="fDate" type="date">
-            <label class="flab" for="fNote">Note <span class="opt">(optional)</span></label>
-            <input id="fNote" type="text" placeholder="Bought at the show, sold to a regular…">
           </div>
-          <button class="ig-btn continue" id="toWhereBtn" type="button">Continue</button>
+          <label class="flab" for="fVariant">Printing / variant <span class="opt">(optional)</span></label>
+          <input id="fVariant" type="text" placeholder="Holo, reverse holo, 1st edition…">
+
+          <h2 class="question" id="offerTitle">Your offer</h2>
+          <div class="presets" id="presets"></div>
+          <label class="flab" for="fPrice" id="fPriceLabel">Offer ($ per card)</label>
+          <input id="fPrice" class="price-input" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+          <label class="flab" for="fRound">Rounding</label>
+          <select id="fRound">
+            <option value="exact">Exact cents</option>
+            <option value="dollar">Nearest $1</option>
+            <option value="five">Nearest $5</option>
+            <option value="down">Down to $1</option>
+          </select>
+
+          <button class="ig-btn continue" id="addToDealBtn" type="button">Add to deal</button>
+          <button class="ghost-btn ghost-wide" id="addScanNextBtn" type="button">Add + scan next card</button>
+          <button class="btn ghost" id="wishBtn" type="button" style="margin-top:10px">☆ Add to wishlist at this price</button>
           <div id="logMsg" role="status" aria-live="polite"></div>
         </div>
       </div>
     </section>
 
-    <!-- STEP 3 · INVENTORY OR STASH -->
-    <section class="screen hidden" id="screen-where">
-      <button type="button" class="back" id="backToCard">‹ Back</button>
-      <div id="whereRecap"></div>
-      <h2 class="question" id="whereTitle">Inventory or stash?</h2>
-      <div class="big-choices">
-        <button id="colInventoryBtn" type="button">My inventory<small>Business — for sale</small></button>
-        <button id="colStashBtn" type="button">Separate stash<small>Personal collection</small></button>
+    <!-- DEAL · CART + CHECKOUT -->
+    <section class="screen hidden" id="screen-deal">
+      <button type="button" class="back" id="dealBackBtn">‹ Scan more cards</button>
+      <h1 class="search-title" id="dealTitle">The deal</h1>
+      <div id="dealLines"></div>
+      <div id="dealTotals"></div>
+
+      <div class="deal-form">
+        <div id="destBox">
+          <label class="flab" for="destSelect">Cards you get go to</label>
+          <select id="destSelect"></select>
+        </div>
+        <div id="sourceBox">
+          <label class="flab" for="sourceSelect">Cards you give come from</label>
+          <select id="sourceSelect"></select>
+        </div>
+        <div id="cashBox" class="hidden">
+          <label class="flab" for="cashInput">Cash difference ($ — positive: they pay you)</label>
+          <input id="cashInput" class="price-input" type="number" step="0.01" inputmode="decimal" value="0">
+          <p class="hint" id="cashHint"></p>
+        </div>
+        <button type="button" class="back" id="dealMoreToggle" aria-expanded="false">More details (fees, shipping, date, note)</button>
+        <div id="dealMore" class="hidden">
+          <div class="row2">
+            <div>
+              <label class="flab" for="dFees">Fees ($)</label>
+              <input id="dFees" type="number" min="0" step="0.01" value="0" inputmode="decimal">
+            </div>
+            <div>
+              <label class="flab" for="dShip">Shipping ($)</label>
+              <input id="dShip" type="number" min="0" step="0.01" value="0" inputmode="decimal">
+            </div>
+          </div>
+          <label class="flab" for="dDate">Date</label>
+          <input id="dDate" type="date">
+          <label class="flab" for="dNote">Note <span class="opt">(optional)</span></label>
+          <input id="dNote" type="text" placeholder="Bought at the show, sold to a regular…">
+        </div>
       </div>
 
       <div id="authBox" class="hidden">
@@ -241,51 +322,59 @@
           <label class="flab" for="authPass">Password</label>
           <input id="authPass" type="password" autocomplete="current-password" placeholder="At least 8 characters">
           <div class="auth-btns">
-            <button class="ig-btn" id="loginBtn" type="button">Log in &amp; save</button>
-            <button class="ghost-btn" id="registerBtn" type="button">Create profile &amp; save</button>
+            <button class="ig-btn" id="loginBtn" type="button">Log in &amp; finish deal</button>
+            <button class="ghost-btn" id="registerBtn" type="button">Create profile &amp; finish deal</button>
           </div>
           <div id="authMsg" role="status" aria-live="polite"></div>
         </div>
       </div>
 
-      <button class="ig-btn continue" id="confirmBtn" type="button">Add to inventory</button>
-      <div id="confirmMsg" role="status" aria-live="polite"></div>
+      <button class="ig-btn continue" id="checkoutBtn" type="button">Finish deal</button>
+      <button class="btn ghost danger" id="clearDealBtn" type="button" style="margin-top:10px">Clear deal</button>
+      <div id="dealMsg" role="status" aria-live="polite"></div>
     </section>
 
-    <!-- STEP 4 · DONE -->
+    <!-- DONE -->
     <section class="screen hidden" id="screen-done">
       <div class="done-mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg>
       </div>
-      <h1 class="search-title" id="doneTitle">Added</h1>
+      <h1 class="search-title" id="doneTitle">Deal done</h1>
       <div id="doneRecap"></div>
       <div id="doneTotals" class="summary" style="margin-top:14px"></div>
-      <button class="ig-btn continue" id="scanAnotherBtn" type="button">Scan another card</button>
-      <button class="ghost-btn continue" id="doneViewBtn" type="button" style="width:100%">View my inventory</button>
+      <button class="ig-btn continue" id="scanAnotherBtn" type="button">Start another deal</button>
+      <button class="ghost-btn ghost-wide" id="doneViewBtn" type="button">View my collection</button>
     </section>
 
-    <!-- DASHBOARD -->
+    <!-- COLLECTION · BINDERS, WISHLIST, PORTFOLIO -->
     <section class="screen hidden" id="screen-dash">
       <button type="button" class="back" id="dashBackBtn">‹ Scan a card</button>
       <div class="who" id="dashWho"></div>
-      <h1 class="search-title">My inventory</h1>
+      <h1 class="search-title">My collection</h1>
+      <div id="dashAuth" class="hidden">
+        <p class="hint">Log in to see your binders, wishlist and portfolio.</p>
+        <button class="ig-btn continue" id="dashLoginBtn" type="button">Log in</button>
+      </div>
       <div id="tiles" class="summary"></div>
+      <div id="movers"></div>
+      <div id="binderSections"></div>
 
       <section class="block">
-        <div class="dash-head">
-          <h2 class="block-title">Inventory</h2>
-          <button type="button" class="text-btn" id="refreshAllBtn" style="border:0;background:transparent;font:inherit;font-weight:600">Refresh prices</button>
+        <h2 class="block-title">New binder</h2>
+        <div class="binder-row">
+          <input id="newBinderName" type="text" placeholder="Showcase, slabs, bulk…">
+          <button class="ghost-btn" id="newBinderBtn" type="button">Create</button>
         </div>
-        <div id="inventoryList"></div>
+        <div id="binderMsg" role="status" aria-live="polite"></div>
       </section>
 
       <section class="block">
-        <h2 class="block-title">Separate stash</h2>
-        <div id="stashList"></div>
+        <h2 class="block-title">Wishlist</h2>
+        <div id="wishlistList"></div>
       </section>
 
       <section class="block">
-        <h2 class="block-title">Buys &amp; sells</h2>
+        <h2 class="block-title">Deals &amp; ledger</h2>
         <div id="transactions"></div>
       </section>
     </section>
@@ -293,10 +382,19 @@
     <p class="fine">Prices come live from TCGplayer, eBay sold listings and PriceCharting, labeled by source. Nothing here is estimated or made up, and nothing here is financial advice.</p>
   </main>
 
+  <button type="button" class="deal-bar hidden" id="dealBar">
+    <span class="db-main">
+      <span class="db-title" id="dealBarTitle">Deal</span><br>
+      <span class="db-sub" id="dealBarSub"></span>
+    </span>
+    <span class="db-total" id="dealBarTotal"></span>
+    <span aria-hidden="true">›</span>
+  </button>
+
   <footer>
     <a href="https://www.instagram.com/elitetrading.club/" target="_blank" rel="noopener noreferrer">Instagram @elitetrading.club</a>
   </footer>
 
-  <script src="/inventory.js?v=3" defer></script>
+  <script src="/inventory.js?v=4" defer></script>
 </body>
 </html>
