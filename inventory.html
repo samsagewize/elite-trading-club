@@ -108,8 +108,8 @@
     .act-row .what{font-size:.85rem;line-height:1.3;overflow-wrap:anywhere}
     .act-row .amt{font-weight:800;color:var(--gold);white-space:nowrap;font-size:.9rem}
     .act-row a{color:var(--cyan);font-weight:650}
-    .src-links{display:flex;flex-wrap:wrap;gap:8px;padding:10px 2px}
-    .src-links a{flex:1 1 46%;text-align:center;padding:14px 10px;border-radius:12px;background:#c8f31d;color:#111!important;font-weight:900;font-size:.95rem;text-decoration:none;border:2px solid #111}
+    .src-links{display:flex;flex-wrap:wrap;gap:16px;padding:10px 2px}
+    .src-links a{color:var(--cyan);font-weight:700;font-size:.92rem}
     .card-head .nm{font-size:1.2rem;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
     .source{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
       padding:11px 2px;border-top:1px solid rgba(255,255,255,.06)}
@@ -190,6 +190,63 @@
     .binder-row{display:flex;gap:8px;margin-top:10px}
     .binder-row input{flex:1;min-height:44px;padding:0 12px;border-radius:12px;
       border:1px solid rgba(255,255,255,.1);background:#14141a;color:var(--text);font:inherit;font-size:16px;min-width:0}
+
+    /* simple add + clean inventory + edit sheet */
+    .add-box{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:16px;background:#101016}
+    .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+    .seg button{min-height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.16);
+      background:transparent;color:var(--muted);font:inherit;font-weight:750;font-size:.88rem;cursor:pointer;padding:6px 2px}
+    .seg button.sel{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+    .add-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .add-grid label{margin-top:8px}
+    .more-opts{margin-top:12px}
+    .more-opts summary{color:var(--cyan);font-weight:700;cursor:pointer;padding:8px 0;font-size:.92rem}
+    .totals3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+    .totals3 .t{padding:12px 8px;border:1px solid var(--line);border-radius:14px;background:#101016;text-align:center}
+    .totals3 .t b{display:block;font-size:1.12rem}
+    .totals3 .t span{color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+    .inv-tools{display:grid;gap:8px;margin:4px 0 10px}
+    .inv-tools input{width:100%;min-height:48px;padding:0 14px;border-radius:14px;
+      border:1px solid rgba(255,255,255,.12);background:#14141a;color:var(--text);font:inherit;font-size:16px}
+    .filter-row{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+    .filter-row::-webkit-scrollbar{display:none}
+    .filter-row button{flex:0 0 auto;min-height:38px;padding:0 14px;border-radius:999px;
+      border:1px solid rgba(255,255,255,.16);background:transparent;color:var(--muted);
+      font:inherit;font-weight:750;font-size:.85rem;cursor:pointer}
+    .filter-row button.sel{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+    .inv-row{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;width:100%;
+      text-align:left;padding:9px;border-radius:14px;border:1px solid rgba(255,255,255,.07);
+      background:#14141a;color:var(--text);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+    .inv-row img{width:44px;height:62px;object-fit:cover;border-radius:5px;background:#1c1c22}
+    .inv-row .nm{font-weight:750;font-size:.96rem;overflow-wrap:anywhere;line-height:1.25}
+    .inv-row .meta{color:var(--muted);font-size:.78rem;margin-top:2px;overflow-wrap:anywhere}
+    .inv-row .right{text-align:right;white-space:nowrap}
+    .inv-row .mkt{font-weight:850;font-size:1rem}
+    .inv-row .sub{color:var(--muted);font-size:.74rem;margin-top:2px}
+    .badge-unpaid{color:#f0b35b;font-weight:800}
+    .badge-ask{color:var(--cyan);font-weight:750}
+    .sheet-wrap{position:fixed;inset:0;z-index:9500;display:flex;align-items:flex-end;justify-content:center}
+    .sheet-wrap.hidden{display:none!important}
+    .sheet-back{position:absolute;inset:0;background:rgba(0,0,0,.62)}
+    .sheet{position:relative;width:min(480px,100%);max-height:92dvh;overflow-y:auto;
+      background:#121218;border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;
+      padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
+    .sheet-head{display:flex;gap:12px;align-items:center}
+    .sheet-head img{width:52px;height:73px;object-fit:cover;border-radius:6px;background:#1c1c22}
+    .sheet-head .nm{font-size:1.12rem;font-weight:850;line-height:1.25;overflow-wrap:anywhere}
+    .sheet-head .meta{color:var(--muted);font-size:.82rem;overflow-wrap:anywhere}
+    .sheet .x{margin-left:auto;align-self:flex-start;border:0;background:transparent;color:var(--muted);
+      font-size:1.5rem;line-height:1;cursor:pointer;padding:6px}
+    .sheet select,.sheet input[type=text],.sheet input[type=number]{width:100%;min-height:48px;
+      padding:0 12px;border-radius:12px;border:1px solid rgba(255,255,255,.12);
+      background:#14141a;color:var(--text);font:inherit;font-size:16px}
+    .qty-row{display:flex;align-items:center;gap:14px}
+    .qty-row button{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.2);
+      background:transparent;color:var(--text);font:inherit;font-size:1.2rem;font-weight:800;cursor:pointer}
+    .qty-row b{font-size:1.15rem;min-width:28px;text-align:center}
+    .sheet-links{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}
+    details.more-sec{margin-top:10px;border-top:1px solid rgba(255,255,255,.07)}
+    details.more-sec summary{padding:13px 2px;font-weight:800;cursor:pointer;font-size:.98rem}
   </style>
 </head>
 <body>
@@ -291,12 +348,30 @@
           <div class="act-tabs" id="actTabs"></div>
           <div id="activityList"></div>
         </div>
-        <div class="step-label">Step 2 · Prices by place</div>
+        <div class="step-label">Prices by place</div>
         <div id="sources"></div>
         <div id="estimate"></div>
 
-        <div class="log-form">
-          <div class="row2">
+        <div class="add-box" id="addBox">
+          <div class="step-label" style="margin-top:0">Add to my inventory</div>
+          <div class="seg" id="paidSeg" role="radiogroup" aria-label="Did you pay for it?">
+            <button type="button" data-paid="paid" role="radio" aria-checked="true">I paid</button>
+            <button type="button" data-paid="unpaid" role="radio" aria-checked="false">Not paid yet</button>
+            <button type="button" data-paid="owned" role="radio" aria-checked="false">Already owned</button>
+          </div>
+          <div class="add-grid">
+            <div id="paidAmtBox">
+              <label class="flab" for="fPrice" id="fPriceLabel">Paid ($ per card)</label>
+              <input id="fPrice" class="price-input" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+            </div>
+            <div>
+              <label class="flab" for="fAsk">My selling price ($)</label>
+              <input id="fAsk" class="price-input" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Optional">
+            </div>
+            <div>
+              <label class="flab" for="fQty">Quantity</label>
+              <input id="fQty" type="number" min="1" step="1" value="1" inputmode="numeric">
+            </div>
             <div>
               <label class="flab" for="fCondition">Condition / grade</label>
               <select id="fCondition">
@@ -306,33 +381,27 @@
                 <option>BGS 10</option><option>BGS 9.5</option><option>BGS 9</option>
               </select>
             </div>
-            <div>
-              <label class="flab" for="fQty">Quantity</label>
-              <input id="fQty" type="number" min="1" step="1" value="1" inputmode="numeric">
-            </div>
           </div>
-          <label class="flab" for="fVariant">Printing / variant <span class="opt">(optional)</span></label>
-          <input id="fVariant" type="text" placeholder="Holo, reverse holo, 1st edition…">
-
-          <h2 class="question" id="offerTitle">Your offer</h2>
-          <div class="presets" id="presets"></div>
-          <label class="flab" for="fPrice" id="fPriceLabel">Offer ($ per card)</label>
-          <input id="fPrice" class="price-input" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
-          <label class="flab" for="fRound">Rounding</label>
-          <select id="fRound">
-            <option value="exact">Exact cents</option>
-            <option value="dollar">Nearest $1</option>
-            <option value="five">Nearest $5</option>
-            <option value="down">Down to $1</option>
-          </select>
-
-          <div class="step-label">Step 3 · Add it to your profile</div>
-          <div class="grade-chips" id="destChips" aria-label="Where this card goes"></div>
-          <button class="ig-btn continue" id="quickAddBtn" type="button">＋ Add to my profile</button>
-          <button class="ghost-btn ghost-wide" id="addToDealBtn" type="button">Add to deal instead</button>
-          <button class="ghost-btn ghost-wide" id="addScanNextBtn" type="button">Add + scan next card</button>
-          <button class="btn ghost" id="wishBtn" type="button" style="margin-top:10px">☆ Add to wishlist at this price</button>
+          <div class="grade-chips" id="destChips" aria-label="Where this card goes" style="margin-top:10px"></div>
+          <button class="ig-btn continue" id="quickAddBtn" type="button">＋ Add to inventory</button>
           <div id="logMsg" role="status" aria-live="polite"></div>
+          <details class="more-opts">
+            <summary>More options — offer %, deal, wishlist</summary>
+            <h2 class="question" id="offerTitle">Your offer</h2>
+            <div class="presets" id="presets"></div>
+            <label class="flab" for="fVariant">Printing / variant <span class="opt">(optional)</span></label>
+            <input id="fVariant" type="text" placeholder="Holo, reverse holo, 1st edition…">
+            <label class="flab" for="fRound">Rounding</label>
+            <select id="fRound">
+              <option value="exact">Exact cents</option>
+              <option value="dollar">Nearest $1</option>
+              <option value="five">Nearest $5</option>
+              <option value="down">Down to $1</option>
+            </select>
+            <button class="ghost-btn ghost-wide" id="addToDealBtn" type="button">Add to deal instead</button>
+            <button class="ghost-btn ghost-wide" id="addScanNextBtn" type="button">Add to deal + scan next card</button>
+            <button class="btn ghost" id="wishBtn" type="button" style="margin-top:10px">☆ Add to wishlist at this price</button>
+          </details>
         </div>
       </div>
     </section>
@@ -412,38 +481,105 @@
       <button class="ghost-btn ghost-wide" id="doneViewBtn" type="button">View my collection</button>
     </section>
 
-    <!-- COLLECTION · BINDERS, WISHLIST, PORTFOLIO -->
+    <!-- COLLECTION · clean inventory -->
     <section class="screen hidden" id="screen-dash">
       <button type="button" class="back" id="dashBackBtn">‹ Scan a card</button>
       <div class="who" id="dashWho"></div>
-      <h1 class="search-title">My collection</h1>
+      <h1 class="search-title">My inventory</h1>
       <div id="dashAuth" class="hidden">
-        <p class="hint">Log in to see your binders, wishlist and portfolio.</p>
+        <p class="hint">Log in to see your cards.</p>
         <button class="ig-btn continue" id="dashLoginBtn" type="button">Log in</button>
       </div>
-      <div id="tiles" class="summary"></div>
-      <div id="movers"></div>
+      <div id="tiles"></div>
+      <div class="inv-tools hidden" id="invTools">
+        <input id="invSearch" type="search" inputmode="search" placeholder="Search your cards…" aria-label="Search your cards">
+        <div class="filter-row" id="invFilters" role="radiogroup" aria-label="Filter inventory"></div>
+      </div>
       <div id="binderSections"></div>
+      <p class="hint" id="invHint">Tap a card to edit condition, paid, your selling price, quantity or binder.</p>
 
-      <section class="block">
-        <h2 class="block-title">New binder</h2>
-        <div class="binder-row">
-          <input id="newBinderName" type="text" placeholder="Showcase, slabs, bulk…">
-          <button class="ghost-btn" id="newBinderBtn" type="button">Create</button>
-        </div>
-        <div id="binderMsg" role="status" aria-live="polite"></div>
-      </section>
-
-      <section class="block">
-        <h2 class="block-title">Wishlist</h2>
-        <div id="wishlistList"></div>
-      </section>
-
-      <section class="block">
-        <h2 class="block-title">Deals &amp; ledger</h2>
-        <div id="transactions"></div>
-      </section>
+      <details class="more-sec" id="moreSec">
+        <summary>More — wishlist, binders, ledger</summary>
+        <div id="movers"></div>
+        <section class="block">
+          <h2 class="block-title">New binder</h2>
+          <div class="binder-row">
+            <input id="newBinderName" type="text" placeholder="Showcase, slabs, bulk…">
+            <button class="ghost-btn" id="newBinderBtn" type="button">Create</button>
+          </div>
+          <div id="binderMsg" role="status" aria-live="polite"></div>
+        </section>
+        <section class="block">
+          <h2 class="block-title">Wishlist</h2>
+          <div id="wishlistList"></div>
+        </section>
+        <section class="block">
+          <h2 class="block-title">Deals &amp; ledger</h2>
+          <div id="transactions"></div>
+        </section>
+        <button type="button" class="text-btn" id="refreshAllBtn" style="border:0;background:transparent;font:inherit;font-weight:700;padding:10px 0">Refresh all market prices</button>
+      </details>
     </section>
+
+    <!-- EDIT SHEET -->
+    <div class="sheet-wrap hidden" id="editSheet" role="dialog" aria-modal="true" aria-label="Edit card">
+      <div class="sheet-back" id="editBack"></div>
+      <div class="sheet">
+        <div class="sheet-head">
+          <img id="eImg" alt="">
+          <div><div class="nm" id="eName"></div><div class="meta" id="eMeta"></div></div>
+          <button type="button" class="x" id="editClose" aria-label="Close">×</button>
+        </div>
+        <label class="flab" for="eCondition">Condition / grade</label>
+        <select id="eCondition">
+          <option>Raw</option><option>Near Mint</option><option>Lightly Played</option><option>Moderately Played</option>
+          <option>Heavily Played</option><option>Damaged</option>
+          <option>PSA 10</option><option>PSA 9</option><option>PSA 8</option>
+          <option>BGS 10</option><option>BGS 9.5</option><option>BGS 9</option>
+        </select>
+        <label class="flab">Did you pay for it?</label>
+        <div class="seg" id="ePaidSeg" role="radiogroup" aria-label="Paid status">
+          <button type="button" data-epaid="paid" role="radio">I paid</button>
+          <button type="button" data-epaid="unpaid" role="radio">Not paid yet</button>
+          <button type="button" data-epaid="owned" role="radio">Already owned</button>
+        </div>
+        <div class="add-grid">
+          <div id="ePaidBox">
+            <label class="flab" for="ePaidPer" id="ePaidLabel">Paid ($ per card)</label>
+            <input id="ePaidPer" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+          </div>
+          <div>
+            <label class="flab" for="eAsk">My selling price ($)</label>
+            <input id="eAsk" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Optional">
+          </div>
+        </div>
+        <p class="hint" id="eAskHint"></p>
+        <div class="add-grid">
+          <div>
+            <label class="flab">Quantity</label>
+            <div class="qty-row">
+              <button type="button" id="eQtyDec" aria-label="One less">−</button>
+              <b id="eQty">1</b>
+              <button type="button" id="eQtyInc" aria-label="One more">＋</button>
+            </div>
+          </div>
+          <div>
+            <label class="flab" for="eBinder">Binder</label>
+            <select id="eBinder"></select>
+          </div>
+        </div>
+        <label class="flab" for="eNotes">Notes <span class="opt">(optional)</span></label>
+        <input id="eNotes" type="text" placeholder="Where it's from, who it's for…">
+        <button class="ig-btn continue" id="editSave" type="button">Save</button>
+        <div id="editMsg" role="status" aria-live="polite"></div>
+        <div class="sheet-links">
+          <button type="button" class="btn ghost" id="eSell">Sell</button>
+          <button type="button" class="btn ghost" id="eTrade">Trade</button>
+          <button type="button" class="btn ghost" id="eRefresh">Refresh market</button>
+          <button type="button" class="btn ghost danger" id="eDelete">Remove</button>
+        </div>
+      </div>
+    </div>
 
     <p class="fine">Prices come live from TCGplayer, eBay sold listings and PriceCharting, labeled by source. Nothing here is estimated or made up, and nothing here is financial advice.</p>
   </main>

@@ -33,6 +33,10 @@
     binders: [],
     wishlist: [],
     summary: null,
+    paidStatus: "paid",   // add-box: paid | unpaid | owned
+    invFilter: "all",     // all | binder id | unpaid
+    invQuery: "",
+    editId: null, editQty: 1, editPaid: "paid",
   };
 
   // ---------- helpers ----------
@@ -621,19 +625,11 @@
           what: grade + " · eBay sold", type: "Sale", url: s.url || ebay.url,
         });
       });
-      (ebay.listings || []).forEach(function (s) {
-        state.activity.push({
-          source: src, grade: grade, date: s.endDate || null, price: s.price,
-          what: s.title || grade, type: "For sale on eBay", url: s.url || ebay.activeUrl,
-        });
-      });
       state.actNotes[src] = ebay.sales && ebay.sales.length ? ""
-        : ("eBay won't let apps read " + grade + " SOLD prices free — tap the big eBay SOLD button below for exact sales." +
-           ((ebay.listings || []).length
-             ? " Live listings for sale are in the list."
-             : ebay.configured
-               ? " No live listings came back."
-               : " Add a free eBay developer key (EBAY_CLIENT_ID / EBAY_CLIENT_SECRET in Vercel) and live listings show here automatically."));
+        : (ebay.blocked
+          ? "eBay blocks cloud servers from reading " + grade +
+            " sold prices in-app — tap through for the real sales."
+          : "No " + grade + " eBay sales came back.");
       renderActivity();
     } catch (e) { /* links below still work */ }
   }
@@ -800,12 +796,12 @@
     state.actLinks = {
       tcgplayer: p.url ? [{ label: "TCGplayer card page", url: p.url }] : [],
       ebay: [
-        { label: "▶ eBay SOLD prices", url: ebayUrl(cardQuery(p), true) },
-        { label: "▶ eBay listings for sale", url: ebayUrl(cardQuery(p), false) },
+        { label: "eBay sold", url: ebayUrl(cardQuery(p), true) },
+        { label: "eBay active listings", url: ebayUrl(cardQuery(p), false) },
       ],
       psa: [
-        { label: "▶ eBay " + (gradeSource(state.grade) === "psa" ? state.grade : "PSA 10") + " SOLD prices", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "psa" ? state.grade : "PSA 10"), true) },
-        { label: "▶ eBay " + (gradeSource(state.grade) === "psa" ? state.grade : "PSA 10") + " listings for sale", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "psa" ? state.grade : "PSA 10"), false) },
+        { label: "eBay PSA sold", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "psa" ? state.grade : "PSA 10"), true) },
+        { label: "eBay PSA listings", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "psa" ? state.grade : "PSA 10"), false) },
       ],
       beckett: [
         { label: "eBay Beckett sold", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "beckett" ? state.grade : "BGS 9.5"), true) },
@@ -871,7 +867,7 @@
     } else if (ebay && ebay.blocked) {
       ebaySub.push("Sold prices blocked in-app — tap eBay sold in Activity.");
       state.actNotes.ebay =
-        "eBay won't let apps read SOLD prices free — tap the big eBay SOLD button below. Raw prices/chart above are TCGplayer.";
+        "eBay blocks cloud servers from reading sold prices in-app — tap through for the real sales and listings.";
     } else {
       ebaySub.push("No eBay sold listings came back.");
       state.actNotes.ebay = "No eBay sold listings came back.";
@@ -949,21 +945,9 @@
           }
         }
       } else if (d && d.blocked) {
-        (d.listings || []).forEach(function (s) {
-          state.activity.push({
-            source: key, grade: grade, date: s.endDate || null, price: s.price,
-            what: s.title || grade, type: "For sale on eBay", url: s.url || d.activeUrl,
-          });
-        });
-        if ((d.listings || []).length) {
-          amt = Math.min.apply(null, d.listings.map(function (s) { return s.price; }));
-          sub.push(d.listings.length + " live eBay listings in Activity · lowest " + money(amt));
-        }
-        sub.push(grade + " SOLD prices: tap the big eBay SOLD button in Activity.");
-        state.actNotes[key] = "eBay won't let apps read " + grade +
-          " SOLD prices free — tap the big eBay SOLD button below for exact sales." +
-          ((d.listings || []).length ? " Live listings for sale are in the list."
-            : d.configured ? "" : " Free eBay developer key in Vercel (EBAY_CLIENT_ID / EBAY_CLIENT_SECRET) turns on live listings here.");
+        sub.push(grade + " sold prices blocked in-app — tap through in Activity.");
+        state.actNotes[key] = "eBay blocks cloud servers from reading " + grade +
+          " sold prices in-app — tap through for the real " + label + " sales and listings.";
       } else {
         sub.push("No " + grade + " sales came back.");
         state.actNotes[key] = "No " + grade + " eBay sales came back.";
@@ -1045,11 +1029,34 @@
     });
   });
 
+  function setPaidStatus(s) {
+    state.paidStatus = s;
+    Array.prototype.forEach.call(document.querySelectorAll("#paidSeg [data-paid]"),
+      function (el) {
+        var on = el.dataset.paid === s;
+        el.classList.toggle("sel", on);
+        el.setAttribute("aria-checked", on ? "true" : "false");
+      });
+    $("paidAmtBox").classList.toggle("hidden", s === "owned");
+    $("fPriceLabel").textContent = s === "unpaid"
+      ? "Owed ($ per card)" : "Paid ($ per card)";
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#paidSeg [data-paid]"),
+    function (el) {
+      el.addEventListener("click", function () { setPaidStatus(el.dataset.paid); });
+    });
+  function askPriceVal() {
+    var v = $("fAsk").value;
+    if (v === "") return null;
+    var n = Number(v);
+    return isFinite(n) && n >= 0 ? round2(n) : null;
+  }
   function currentLine() {
     var p = state.selected;
     if (!p) return null;
-    var price = Number($("fPrice").value);
-    if ($("fPrice").value === "" || !isFinite(price) || price < 0) return null;
+    var price = state.paidStatus === "owned" ? 0 : Number($("fPrice").value);
+    if (state.paidStatus !== "owned" &&
+        ($("fPrice").value === "" || !isFinite(price) || price < 0)) return null;
     return {
       side: state.side,
       card: {
@@ -1059,6 +1066,8 @@
         marketPrice: state.estimate != null ? state.estimate : p.marketPrice,
       },
       condition: $("fCondition").value,
+      paidStatus: state.paidStatus,
+      askPrice: askPriceVal(),
       quantity: Math.max(1, Math.floor(Number($("fQty").value) || 1)),
       pricePer: round2(price),
       market: state.estimate != null ? state.estimate : p.marketPrice,
@@ -1127,7 +1136,7 @@
       var p = state.selected;
       var price = state.estimate != null ? state.estimate : p.marketPrice;
       if (price == null) {
-        notice($("logMsg"), "Enter the price — no market price came back for this one.", "err");
+        notice($("logMsg"), "Enter what you paid — or tap Already owned.", "err");
         $("fPrice").focus();
         return;
       }
@@ -1145,6 +1154,7 @@
           lines: [{
             side: "get", card: line.card, quantity: line.quantity,
             condition: line.condition, pricePer: line.pricePer,
+            paidStatus: line.paidStatus, askPrice: line.askPrice,
             collection: state.dest,
           }],
           cashToYou: 0, fees: 0, shipping: 0, date: today(),
@@ -1152,13 +1162,17 @@
         }),
       });
       applyDashboard(d);
-      renderDone(d.deal);
+      var addedName = line.card.name;
       state.selected = null; state.matches = []; state.identified = null;
       $("manualQuery").value = "";
       $("photoPreview").innerHTML = "";
       $("identifyNote").innerHTML = "";
       notice($("logMsg"), "");
-      show("done");
+      state.invFilter = state.dest;
+      renderDashboard();
+      show("dash");
+      $("invHint").textContent = "Added " + addedName + " to " +
+        binderName(state.dest) + ". Tap it to edit paid, condition or your selling price.";
     } catch (e) {
       notice($("logMsg"), e.message, "err");
     } finally {
@@ -1410,59 +1424,59 @@
     renderDestChips();
   }
 
+  function paidLabel(it) {
+    if (it.paidStatus === "unpaid") {
+      return '<span class="badge-unpaid">Not paid' +
+        (it.owedPer ? " · owe " + money(it.owedPer) : "") + "</span>";
+    }
+    if (it.paidStatus === "owned" || !(it.costBasisPer > 0)) return "Already owned";
+    return "Paid " + money(it.costBasisPer);
+  }
+  function askLabel(it) {
+    if (it.askPrice == null) return "";
+    var pct = it.marketPrice > 0
+      ? Math.round((it.askPrice / it.marketPrice - 1) * 100) : null;
+    return '<span class="badge-ask">Selling ' + money(it.askPrice) +
+      (pct != null ? " (" + (pct > 0 ? "+" : "") + pct + "% vs market)" : "") +
+      "</span>";
+  }
   function itemHtml(it) {
-    var pl = it.marketPrice != null
+    var pl = it.paidStatus === "paid" && it.marketPrice != null
       ? (it.marketPrice - (it.costBasisPer || 0)) * it.quantity : null;
-    var moveOpts = allBinders()
-      .filter(function (b) { return b.id !== (it.collection || "inventory"); })
-      .map(function (b) {
-        return '<option value="' + esc(b.id) + '">Move to ' + esc(b.name) + "</option>";
-      }).join("");
-    return '<div class="item">' +
-      (it.image ? '<img alt="" src="' + esc(it.image) + '">' : "") +
-      '<div><div class="nm">' + esc(it.name) + "</div>" +
-      '<div class="meta">' + esc(it.set || "") + (it.number ? " · " + esc(it.number) : "") +
-      "<br>" + esc(it.condition) + (it.variant ? " · " + esc(it.variant) : "") +
-      " · qty " + esc(it.quantity) + "</div>" +
-      '<div class="nums">Cost ' + money(it.costBasisPer) + " ea" +
-      (it.marketPrice != null ? " · Market " + money(it.marketPrice) + " ea" : " · Market —") +
-      (pl != null ? '<br><span class="' + cls(pl) + '">' + signed(pl) + " unrealized</span>" : "") +
-      "</div>" +
-      '<div class="acts">' +
-      '<button type="button" class="btn ghost" data-act="sell" data-id="' + esc(it.id) + '">Sell</button>' +
-      '<button type="button" class="btn ghost" data-act="trade" data-id="' + esc(it.id) + '">Trade</button>' +
-      '<button type="button" class="btn ghost" data-act="refresh" data-id="' + esc(it.id) + '">Refresh market</button>' +
-      '<select data-move="' + esc(it.id) + '" aria-label="Move to binder">' +
-      '<option value="">Move…</option>' + moveOpts + "</select>" +
-      '<button type="button" class="btn ghost danger" data-act="delete" data-id="' + esc(it.id) + '">Remove</button>' +
-      "</div></div></div>";
+    return '<button type="button" class="inv-row" data-edit="' + esc(it.id) + '">' +
+      (it.image ? '<img alt="" src="' + esc(it.image) + '">' : "<span></span>") +
+      '<span><span class="nm">' + esc(it.name) +
+      (it.quantity > 1 ? " ×" + esc(it.quantity) : "") + "</span>" +
+      '<span class="meta" style="display:block">' + esc(it.condition) +
+      " · " + esc(binderName(it.collection)) +
+      (it.number ? " · " + esc(it.number) : "") + "<br>" +
+      paidLabel(it) + (askLabel(it) ? "<br>" + askLabel(it) : "") +
+      (it.notes ? "<br>" + esc(it.notes) : "") + "</span></span>" +
+      '<span class="right"><span class="mkt">' +
+      (it.marketPrice != null ? money(it.marketPrice * it.quantity) : "—") + "</span>" +
+      '<span class="sub" style="display:block">market' +
+      (pl != null ? '<br><span class="' + cls(pl) + '">' + signed(pl) + "</span>" : "") +
+      "</span></span></button>";
   }
 
   function renderDashboard() {
     var s = state.summary;
     if (s && state.user) {
-      $("tiles").innerHTML =
-        tile("Portfolio value", money(s.marketValue) +
-          (s.marketCoverage < s.distinctItems
-            ? " (" + s.marketCoverage + "/" + s.distinctItems + " priced)" : "")) +
-        tile("Cost basis", money(s.costBasis)) +
-        tile("Unrealized profit", signed(s.unrealizedProfit), cls(s.unrealizedProfit)) +
-        tile("Realized profit", signed(s.realizedProfit), cls(s.realizedProfit)) +
-        tile("ROI", s.roiPct == null ? "—" : (s.roiPct > 0 ? "+" : "") + s.roiPct.toFixed(1) + "%", cls(s.roiPct)) +
-        tile("Money in", money(s.moneyIn)) +
-        tile("Money out", money(s.moneyOut)) +
-        tile("Cards owned", s.units + (s.distinctItems ? " (" + s.distinctItems + " kinds)" : ""));
+      $("tiles").innerHTML = '<div class="totals3">' +
+        '<div class="t"><b>' + money(s.marketValue) + "</b><span>Market value</span></div>" +
+        '<div class="t"><b>' + money(s.costBasis) + "</b><span>Paid</span></div>" +
+        '<div class="t"><b class="' + cls(s.unrealizedProfit) + '">' +
+          signed(s.unrealizedProfit) + "</b><span>Profit · " + esc(s.units) +
+          " cards</span></div></div>";
       var movers = (s.topMovers || []).filter(function (m) { return m.pl !== 0; });
       $("movers").innerHTML = movers.length
         ? '<section class="block"><h2 class="block-title">Top movers</h2>' +
           movers.map(function (m) {
             return '<div class="tile"><div class="k">' + esc(m.name) +
               (m.quantity > 1 ? " ×" + esc(m.quantity) : "") +
-              ' <span class="muted">cost ' + money(m.costBasisPer) +
+              ' <span class="muted">paid ' + money(m.costBasisPer) +
               " → " + money(m.marketPrice) + '</span></div>' +
-              '<div class="v ' + cls(m.pl) + '">' + signed(m.pl) +
-              (m.plPct != null ? " (" + (m.plPct > 0 ? "+" : "") + m.plPct.toFixed(0) + "%)" : "") +
-              "</div></div>";
+              '<div class="v ' + cls(m.pl) + '">' + signed(m.pl) + "</div></div>";
           }).join("") + "</section>"
         : "";
     } else {
@@ -1470,43 +1484,44 @@
       $("movers").innerHTML = "";
     }
 
-    $("binderSections").innerHTML = !state.user ? "" : allBinders().map(function (b) {
-      var items = state.items.filter(function (it) {
-        return (it.collection || "inventory") === b.id;
-      });
-      var bucket = s && s.byCollection ? s.byCollection[b.id] : null;
-      return '<section class="block"><div class="dash-head">' +
-        '<h2 class="block-title">' + esc(b.name) +
-        (bucket ? ' <span class="muted small">· ' + money(bucket.marketValue) +
-          " · " + esc(bucket.units) + " cards</span>" : "") + "</h2>" +
-        (b.id === "inventory"
-          ? '<button type="button" class="text-btn" id="refreshAllBtn" style="border:0;background:transparent;font:inherit;font-weight:600">Refresh prices</button>'
-          : "") +
-        "</div>" +
-        (items.length
-          ? '<div class="inv">' + items.map(itemHtml).join("") + "</div>"
-          : '<div class="notice">Empty for now.</div>') +
-        "</section>";
+    $("invTools").classList.toggle("hidden", !state.user);
+    var filters = [{ id: "all", name: "All" }].concat(allBinders(),
+      [{ id: "unpaid", name: "Not paid" }]);
+    if (!filters.some(function (f) { return f.id === state.invFilter; })) {
+      state.invFilter = "all";
+    }
+    $("invFilters").innerHTML = filters.map(function (f) {
+      return '<button type="button" data-filter="' + esc(f.id) + '" role="radio" ' +
+        'aria-checked="' + (state.invFilter === f.id) + '"' +
+        (state.invFilter === f.id ? ' class="sel"' : "") + ">" +
+        esc(f.name) + "</button>";
     }).join("");
-    var refreshAll = $("refreshAllBtn");
-    if (refreshAll) refreshAll.addEventListener("click", refreshAllPrices);
-    Array.prototype.forEach.call(
-      $("binderSections").querySelectorAll("[data-act]"), function (el) {
-        el.addEventListener("click", function () { itemAction(el.dataset.act, el.dataset.id); });
-      });
-    Array.prototype.forEach.call(
-      $("binderSections").querySelectorAll("[data-move]"), function (el) {
-        el.addEventListener("change", async function () {
-          if (!el.value) return;
-          try {
-            applyDashboard(await api("/api/inventory", {
-              method: "POST",
-              body: JSON.stringify({
-                action: "move-item", itemId: el.dataset.move, collection: el.value,
-              }),
-            }));
-          } catch (e) { window.alert(e.message); }
+    Array.prototype.forEach.call($("invFilters").querySelectorAll("[data-filter]"),
+      function (el) {
+        el.addEventListener("click", function () {
+          state.invFilter = el.dataset.filter;
+          renderDashboard();
         });
+      });
+
+    var q = state.invQuery.trim().toLowerCase();
+    var items = !state.user ? [] : state.items.filter(function (it) {
+      if (state.invFilter === "unpaid" && it.paidStatus !== "unpaid") return false;
+      if (state.invFilter !== "all" && state.invFilter !== "unpaid" &&
+          (it.collection || "inventory") !== state.invFilter) return false;
+      if (q && (it.name + " " + (it.set || "") + " " + (it.number || "") +
+          " " + it.condition).toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+    $("binderSections").innerHTML = !state.user ? ""
+      : items.length
+        ? '<div class="inv">' + items.map(itemHtml).join("") + "</div>"
+        : '<div class="notice">' + (state.items.length
+            ? "No cards match that search/filter."
+            : "No cards yet. Scan one and tap Add to inventory.") + "</div>";
+    Array.prototype.forEach.call(
+      $("binderSections").querySelectorAll("[data-edit]"), function (el) {
+        el.addEventListener("click", function () { openEdit(el.dataset.edit); });
       });
 
     $("wishlistList").innerHTML = state.wishlist.length
@@ -1563,6 +1578,125 @@
     renderWho();
   }
 
+  $("invSearch").addEventListener("input", function () {
+    state.invQuery = $("invSearch").value;
+    renderDashboard();
+    var s = $("invSearch");
+    s.focus();
+    try { s.setSelectionRange(s.value.length, s.value.length); } catch (e) {}
+  });
+  $("refreshAllBtn").addEventListener("click", function () { refreshAllPrices(); });
+
+  // ---------- edit sheet ----------
+  function setEditPaid(s) {
+    state.editPaid = s;
+    Array.prototype.forEach.call(document.querySelectorAll("#ePaidSeg [data-epaid]"),
+      function (el) {
+        var on = el.dataset.epaid === s;
+        el.classList.toggle("sel", on);
+        el.setAttribute("aria-checked", on ? "true" : "false");
+      });
+    $("ePaidBox").classList.toggle("hidden", s === "owned");
+    $("ePaidLabel").textContent = s === "unpaid"
+      ? "Owed ($ per card)" : "Paid ($ per card)";
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#ePaidSeg [data-epaid]"),
+    function (el) {
+      el.addEventListener("click", function () { setEditPaid(el.dataset.epaid); });
+    });
+  function askHint(it) {
+    var v = $("eAsk").value;
+    if (v === "" || !it || it.marketPrice == null) {
+      $("eAskHint").textContent = it && it.marketPrice != null
+        ? "Market is " + money(it.marketPrice) + " right now." : "";
+      return;
+    }
+    var pct = Math.round((Number(v) / it.marketPrice - 1) * 100);
+    $("eAskHint").textContent = "Market " + money(it.marketPrice) + " · your price is " +
+      (pct === 0 ? "at market" : Math.abs(pct) + "% " + (pct > 0 ? "above" : "below") + " market") + ".";
+  }
+  function openEdit(id) {
+    var it = state.items.find(function (x) { return x.id === id; });
+    if (!it) return;
+    state.editId = id;
+    state.editQty = it.quantity;
+    $("eImg").src = it.image || "";
+    $("eImg").style.visibility = it.image ? "visible" : "hidden";
+    $("eName").textContent = it.name;
+    $("eMeta").textContent = [it.set, it.number,
+      it.marketPrice != null ? "Market " + money(it.marketPrice) : ""]
+      .filter(Boolean).join(" · ");
+    $("eCondition").value = it.condition;
+    setEditPaid(it.paidStatus || (it.costBasisPer > 0 ? "paid" : "owned"));
+    $("ePaidPer").value = it.paidStatus === "unpaid"
+      ? (it.owedPer != null ? it.owedPer : "")
+      : (it.costBasisPer ? it.costBasisPer : "");
+    $("eAsk").value = it.askPrice != null ? it.askPrice : "";
+    askHint(it);
+    $("eQty").textContent = state.editQty;
+    $("eBinder").innerHTML = allBinders().map(function (b) {
+      return '<option value="' + esc(b.id) + '"' +
+        ((it.collection || "inventory") === b.id ? " selected" : "") + ">" +
+        esc(b.name) + "</option>";
+    }).join("");
+    $("eNotes").value = it.notes || "";
+    notice($("editMsg"), "");
+    $("editSheet").classList.remove("hidden");
+  }
+  function closeEdit() {
+    $("editSheet").classList.add("hidden");
+    state.editId = null;
+  }
+  $("editClose").addEventListener("click", closeEdit);
+  $("editBack").addEventListener("click", closeEdit);
+  $("eQtyDec").addEventListener("click", function () {
+    state.editQty = Math.max(1, state.editQty - 1);
+    $("eQty").textContent = state.editQty;
+  });
+  $("eQtyInc").addEventListener("click", function () {
+    state.editQty += 1;
+    $("eQty").textContent = state.editQty;
+  });
+  $("eAsk").addEventListener("input", function () {
+    askHint(state.items.find(function (x) { return x.id === state.editId; }));
+  });
+  $("editSave").addEventListener("click", async function () {
+    if (!state.editId) return;
+    var btn = $("editSave");
+    btn.disabled = true;
+    try {
+      applyDashboard(await api("/api/inventory", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "edit-item", itemId: state.editId,
+          condition: $("eCondition").value,
+          quantity: state.editQty,
+          collection: $("eBinder").value,
+          paidStatus: state.editPaid,
+          paidPer: $("ePaidPer").value === "" ? 0 : Number($("ePaidPer").value),
+          askPrice: $("eAsk").value === "" ? null : Number($("eAsk").value),
+          notes: $("eNotes").value.trim(),
+        }),
+      }));
+      closeEdit();
+      $("invHint").textContent = "Saved. Tap a card to edit it again.";
+    } catch (e) {
+      notice($("editMsg"), e.message, "err");
+    } finally { btn.disabled = false; }
+  });
+  $("eSell").addEventListener("click", function () {
+    var id = state.editId; closeEdit(); itemAction("sell", id);
+  });
+  $("eTrade").addEventListener("click", function () {
+    var id = state.editId; closeEdit(); itemAction("trade", id);
+  });
+  $("eRefresh").addEventListener("click", function () {
+    itemAction("refresh", state.editId);
+  });
+  $("eDelete").addEventListener("click", function () {
+    var id = state.editId; closeEdit(); itemAction("delete", id);
+  });
+
   async function refreshItemMarket(item) {
     var q = [item.name, item.number].filter(Boolean).join(" ");
     var d = await api("/api/tcgplayer?game=" + encodeURIComponent(item.game || "pokemon") +
@@ -1584,6 +1718,7 @@
     for (var i = 0; i < items.length; i++) {
       try { if (await refreshItemMarket(items[i])) done++; } catch (e) { /* keep going */ }
     }
+    if (btn) { btn.disabled = false; btn.textContent = "Refresh all market prices"; }
     if (!done && items.length) {
       window.alert("No fresh market prices came back. TCGplayer may be busy — try again in a bit.");
     }
@@ -1639,6 +1774,7 @@
     } catch (e) { notice($("binderMsg"), e.message, "err"); }
   });
 
+  setPaidStatus("paid");
   $("dDate").value = today();
   setSide("get");
   show("home");

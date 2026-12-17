@@ -11,6 +11,8 @@
 //          trade: "give" lines leave your collection at their trade value,
 //          "get" lines enter it; cashToYou is cash the other person pays
 //          you on top (negative = you pay them).
+//   POST { action:"edit-item", itemId, condition, quantity, collection,
+//          paidStatus:"paid"|"unpaid"|"owned", paidPer, askPrice, notes, variant }
 //   POST { action:"delete-item", itemId }
 //   POST { action:"update-market", itemId, marketPrice }
 //   POST { action:"move-item", itemId, collection }
@@ -60,6 +62,15 @@ function isoDate(v) {
   return new Date().toISOString().slice(0, 10);
 }
 function newId() { return crypto.randomBytes(10).toString("hex"); }
+const PAID_STATUSES = ["paid", "unpaid", "owned"];
+function paidStatusOf(v, fallback) {
+  return PAID_STATUSES.includes(v) ? v : (fallback || "paid");
+}
+// Existing items predate paidStatus: cost on file = paid, $0 = already owned.
+function itemPaidStatus(it) {
+  return PAID_STATUSES.includes(it.paidStatus)
+    ? it.paidStatus : ((it.costBasisPer || 0) > 0 ? "paid" : "owned");
+}
 
 function cleanCard(raw) {
   const c = raw && typeof raw === "object" ? raw : {};
@@ -102,7 +113,7 @@ function sameItem(item, card, condition, collection) {
 function summarize(data) {
   const items = data.items || [];
   const txns = data.transactions || [];
-  let units = 0, costBasis = 0, marketValue = 0, marketCostBasis = 0, marketCoverage = 0;
+  let units = 0, costBasis = 0, marketValue = 0, marketCostBasis = 0, paidMarketValue = 0, marketCoverage = 0;
   const byCollection = {};
   const bucket = (key) => byCollection[key] ||
     (byCollection[key] = { units: 0, marketValue: 0, costBasis: 0 });
@@ -112,15 +123,17 @@ function summarize(data) {
   for (const it of items) {
     const bk = bucket(it.collection || "inventory");
     units += it.quantity; bk.units += it.quantity;
-    costBasis += it.quantity * (it.costBasisPer || 0);
-    bk.costBasis += it.quantity * (it.costBasisPer || 0);
+    const paidCost = itemPaidStatus(it) === "paid" ? (it.costBasisPer || 0) : 0;
+    costBasis += it.quantity * paidCost;
+    bk.costBasis += it.quantity * paidCost;
     if (typeof it.marketPrice === "number") {
       marketValue += it.quantity * it.marketPrice;
       bk.marketValue += it.quantity * it.marketPrice;
-      marketCostBasis += it.quantity * (it.costBasisPer || 0);
+      marketCostBasis += it.quantity * paidCost;
+      if (itemPaidStatus(it) === "paid") paidMarketValue += it.quantity * it.marketPrice;
       marketCoverage += 1;
-      const pl = round2((it.marketPrice - (it.costBasisPer || 0)) * it.quantity);
-      movers.push({
+      const pl = round2((it.marketPrice - paidCost) * it.quantity);
+      if (itemPaidStatus(it) === "paid") movers.push({
         name: it.name, quantity: it.quantity, collection: it.collection || "inventory",
         marketPrice: it.marketPrice, costBasisPer: it.costBasisPer || 0, pl,
         plPct: it.costBasisPer > 0
@@ -137,7 +150,8 @@ function summarize(data) {
     // Trade card values are consideration, not cash: only the cash-
     // difference entry moves money in/out for a trade.
     if (t.type === "buy") {
-      if (t.dealMode !== "trade") moneyOut += t.total;
+      if (t.dealMode !== "trade" && t.paidStatus !== "unpaid" &&
+          t.paidStatus !== "owned") moneyOut += t.total;
       totalBuyCost += t.total;
     } else if (t.type === "sell") {
       if (t.dealMode !== "trade") moneyIn += t.total;
@@ -146,7 +160,7 @@ function summarize(data) {
       if (t.total > 0) moneyIn += t.total; else moneyOut += Math.abs(t.total);
     }
   }
-  const unrealizedProfit = marketValue - marketCostBasis;
+  const unrealizedProfit = paidMarketValue - marketCostBasis;
   movers.sort((a, b) => Math.abs(b.pl) - Math.abs(a.pl));
   return {
     units, distinctItems: items.length,
@@ -171,7 +185,11 @@ async function loadData(userId) {
   data.transactions = Array.isArray(data.transactions) ? data.transactions : [];
   data.binders = Array.isArray(data.binders) ? data.binders.slice(0, 50) : [];
   data.wishlist = Array.isArray(data.wishlist) ? data.wishlist : [];
-  for (const it of data.items) it.collection = collectionOf(it.collection, data.binders);
+  for (const it of data.items) {
+    it.collection = collectionOf(it.collection, data.binders);
+    it.paidStatus = itemPaidStatus(it);
+    it.notes = typeof it.notes === "string" ? it.notes : "";
+  }
   for (const t of data.transactions) {
     if (t.type !== "cash") t.collection = collectionOf(t.collection, data.binders);
   }
@@ -200,14 +218,22 @@ function payload(data, extra) {
 // share of deal fees/shipping, folded into cost basis.
 function applyBuy(data, line, ctx) {
   const { card, qty, condition, pricePer, collection } = line;
+  const paidStatus = paidStatusOf(line.paidStatus);
   const total = round2(qty * pricePer + (line.extraCost || 0));
-  const landedPer = total / qty;
+  // Cost basis is only money actually paid. Unpaid = amount owed is kept
+  // in owedPer; already-owned = $0 cost. Neither fakes profit.
+  const landedPer = paidStatus === "paid" ? total / qty : 0;
   let item = data.items.find((it) => sameItem(it, card, condition, collection));
   if (item) {
     const oldQty = item.quantity;
     item.costBasisPer = round2(
       (oldQty * (item.costBasisPer || 0) + qty * landedPer) / (oldQty + qty));
     item.quantity = oldQty + qty;
+    if (paidStatus === "paid") item.paidStatus = "paid";
+    else if (!item.paidStatus) item.paidStatus = paidStatus;
+    if (paidStatus === "unpaid") item.owedPer = pricePer;
+    if (line.notes) item.notes = line.notes;
+    if (line.askPrice != null) item.askPrice = line.askPrice;
     if (card.marketPrice !== null) {
       item.marketPrice = card.marketPrice; item.marketUpdatedAt = ctx.now;
     }
@@ -215,7 +241,9 @@ function applyBuy(data, line, ctx) {
   } else {
     item = {
       id: newId(), ...card, collection, condition, quantity: qty,
-      costBasisPer: round2(landedPer),
+      costBasisPer: round2(landedPer), paidStatus,
+      owedPer: paidStatus === "unpaid" ? pricePer : null,
+      notes: line.notes || "", askPrice: line.askPrice != null ? line.askPrice : null,
       marketUpdatedAt: card.marketPrice !== null ? ctx.now : null,
       createdAt: ctx.now,
     };
@@ -226,7 +254,7 @@ function applyBuy(data, line, ctx) {
     collection, itemId: item.id,
     card: pickCard(card), condition, quantity: qty, pricePer,
     fees: round2(line.extraCost || 0), shipping: 0, total, profit: null,
-    date: ctx.date, note: ctx.note, createdAt: ctx.now,
+    paidStatus, date: ctx.date, note: ctx.note, createdAt: ctx.now,
   };
 }
 
@@ -268,6 +296,9 @@ function cleanLine(raw, binders) {
     side: l.side === "give" ? "give" : "get",
     card, qty, pricePer,
     condition: CONDITIONS.includes(l.condition) ? l.condition : "Near Mint",
+    paidStatus: paidStatusOf(l.paidStatus),
+    askPrice: money(l.askPrice, null),
+    notes: str(l.notes, 200),
     collection: collectionOf(l.collection, binders),
     extraCost: 0,
   };
@@ -360,6 +391,63 @@ module.exports = async (req, res) => {
         ok: true, ghostVariant: data.ghostVariant,
         supabase: sb.configured ? (sb.saved ? "saved" : "error") : "not-configured",
       });
+    }
+    if (action === "edit-item") {
+      const item = data.items.find((it) => it.id === String(b.itemId || ""));
+      if (!item) return send(res, 404, { error: "That item is already gone." });
+      if (b.condition !== undefined) {
+        if (!CONDITIONS.includes(b.condition)) {
+          return send(res, 400, { error: "Pick a condition from the list." });
+        }
+        item.condition = b.condition;
+      }
+      if (b.quantity !== undefined) {
+        const q = quantity(b.quantity);
+        if (!q) return send(res, 400, { error: "Quantity must be at least 1." });
+        item.quantity = q;
+      }
+      if (b.variant !== undefined) item.variant = str(b.variant, 80);
+      if (b.notes !== undefined) item.notes = str(b.notes, 200);
+      if (b.askPrice !== undefined) {
+        item.askPrice = (b.askPrice === null || b.askPrice === "")
+          ? null : money(b.askPrice, null);
+      }
+      if (b.paidStatus !== undefined || b.paidPer !== undefined) {
+        const status = paidStatusOf(b.paidStatus, itemPaidStatus(item));
+        const paidPer = b.paidPer !== undefined
+          ? money(b.paidPer, null) : (item.costBasisPer || 0);
+        if (status === "paid" && paidPer === null) {
+          return send(res, 400, { error: "Enter what you paid per card." });
+        }
+        item.paidStatus = status;
+        item.costBasisPer = status === "paid" ? paidPer : 0;
+        item.owedPer = status === "unpaid"
+          ? (paidPer !== null && paidPer > 0 ? paidPer : (item.owedPer || null))
+          : null;
+      }
+      if (b.collection !== undefined) {
+        item.collection = collectionOf(b.collection, data.binders);
+      }
+      item.updatedAt = now;
+      // Editing condition/binder can make this the same stack as another
+      // row: merge quantities with weighted paid cost.
+      const clash = data.items.find((it) => it.id !== item.id &&
+        sameItem(it, item, item.condition, item.collection || "inventory"));
+      if (clash) {
+        const totalQty = clash.quantity + item.quantity;
+        const paidQty = (itemPaidStatus(clash) === "paid" ? clash.quantity : 0) +
+          (itemPaidStatus(item) === "paid" ? item.quantity : 0);
+        clash.costBasisPer = paidQty > 0 ? round2(
+          (clash.quantity * (itemPaidStatus(clash) === "paid" ? (clash.costBasisPer || 0) : 0) +
+           item.quantity * (itemPaidStatus(item) === "paid" ? (item.costBasisPer || 0) : 0)) / paidQty) : 0;
+        clash.paidStatus = paidQty > 0 ? "paid" : itemPaidStatus(item);
+        clash.quantity = totalQty;
+        if (item.notes && !clash.notes) clash.notes = item.notes;
+        if (item.askPrice != null) clash.askPrice = item.askPrice;
+        data.items = data.items.filter((it) => it.id !== item.id);
+      }
+      await saveData(user.id, data);
+      return send(res, 200, payload(data));
     }
     if (action === "delete-item") {
       const before = data.items.length;
