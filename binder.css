@@ -1,0 +1,56 @@
+/* Pokedex binder on profile — Elite UI, mobile first */
+.binder-wrap{margin:14px 0;text-align:left}
+.binder-totals{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.binder-totals .stat{background:#101214;border:1px solid rgba(200,255,61,.18);border-radius:14px;padding:10px 4px;text-align:center}
+.binder-totals .stat b{display:block;font-size:1rem;color:#fff;overflow-wrap:anywhere}
+.binder-totals .stat span{color:#a7a7b3;font-size:.66rem;text-transform:uppercase;letter-spacing:.06em}
+.binder-cover{position:relative;border-radius:22px;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#1d2126 0%,#0b0d10 62%);border:1px solid rgba(200,255,61,.35);box-shadow:0 18px 44px rgba(0,0,0,.55),inset 14px 0 28px rgba(0,0,0,.55);padding:26px 18px 18px;text-align:center}
+.binder-cover::before{content:"";position:absolute;left:14px;top:0;bottom:0;width:3px;background:repeating-linear-gradient(180deg,rgba(200,255,61,.55) 0 14px,transparent 14px 30px);opacity:.7}
+.binder-ghost{width:118px;margin:2px auto 4px;filter:drop-shadow(0 10px 22px rgba(0,0,0,.6))}
+.binder-ghost img{width:100%;display:block}
+.binder-title{font-size:1.7rem;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#fff;margin:4px 0 2px}
+.binder-sub{color:#a7a7b3;margin:0 0 18px;font-size:.92rem}
+.slide-track{position:relative;height:62px;border-radius:999px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.slide-fill{position:absolute;inset:0;width:0;background:rgba(200,255,61,.28)}
+.slide-label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;color:#e8e8ee;font-weight:800;letter-spacing:.04em;pointer-events:none;padding-left:44px}
+.slide-knob{position:absolute;top:4px;left:4px;width:54px;height:54px;border-radius:50%;border:0;background:#c8ff3d;color:#10130a;font-size:1.35rem;font-weight:900;cursor:grab;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.5);touch-action:none}
+.slide-knob:active{cursor:grabbing}
+.binder-open{display:none}
+.binder-wrap.open .binder-cover{display:none}
+.binder-wrap.open .binder-open{display:block;animation:binderIn .35s ease both}
+@keyframes binderIn{from{opacity:0;transform:perspective(900px) rotateY(-7deg) translateX(14px)}to{opacity:1;transform:none}}
+.binder-book{background:linear-gradient(180deg,#14171c,#0d0f12);border:1px solid rgba(200,255,61,.28);border-radius:22px;padding:14px 12px 12px;box-shadow:inset 12px 0 24px rgba(0,0,0,.5),0 16px 40px rgba(0,0,0,.5)}
+.binder-tabs{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}
+.binder-tabs::-webkit-scrollbar{display:none}
+.binder-tabs button{flex:0 0 auto;min-height:46px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:#1b1e22;color:#e8e8ee;font:inherit;font-weight:800;cursor:pointer}
+.binder-tabs button.sel{background:#c8ff3d;color:#10130a;border-color:#c8ff3d}
+.binder-page{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;min-height:330px}
+.binder-page.flip{animation:pageFlip .32s ease both}
+@keyframes pageFlip{from{opacity:.25;transform:perspective(900px) rotateY(9deg)}to{opacity:1;transform:none}}
+.pocket{position:relative;border-radius:14px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1);box-shadow:inset 0 0 0 3px rgba(0,0,0,.25);padding:7px 6px 8px;color:#f3f1ea;font:inherit;text-align:center;cursor:pointer;min-height:150px;display:flex;flex-direction:column;align-items:center}
+.pocket:active{transform:scale(.98)}
+.pocket img{width:100%;max-width:92px;aspect-ratio:63/88;object-fit:contain;border-radius:6px;background:#08090b}
+.pocket .noimg{width:100%;max-width:92px;aspect-ratio:63/88;border-radius:6px;background:#1b1e22;display:flex;align-items:center;justify-content:center;font-size:1.6rem}
+.pocket .nm{font-size:.74rem;font-weight:800;line-height:1.2;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pocket .mt{font-size:.66rem;color:#a7a7b3;margin-top:2px}
+.pocket .pr{font-size:.72rem;font-weight:900;color:#c8ff3d;margin-top:3px}
+.pocket .qty{position:absolute;top:5px;right:5px;background:#c8ff3d;color:#10130a;border-radius:999px;font-size:.66rem;font-weight:900;padding:2px 7px}
+.pocket.empty{cursor:default;align-items:center;justify-content:center;color:rgba(255,255,255,.18);font-size:1.4rem}
+.binder-empty{grid-column:1/-1;text-align:center;color:#a7a7b3;padding:44px 16px}
+.binder-empty b{color:#fff;display:block;font-size:1.05rem;margin-bottom:6px}
+.binder-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.binder-nav button{min-height:50px;padding:0 20px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:#1b1e22;color:#fff;font:inherit;font-weight:900;cursor:pointer}
+.binder-nav button:disabled{opacity:.35}
+.binder-nav .pg{color:#a7a7b3;font-weight:800;font-size:.88rem}
+.binder-close{width:100%;min-height:50px;margin-top:10px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:transparent;color:#e8e8ee;font:inherit;font-weight:800;cursor:pointer}
+.binder-sheet{position:fixed;inset:0;z-index:9600;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.66)}
+.binder-sheet .card{width:min(480px,100%);max-height:92vh;overflow:auto;background:#14161c;color:#f3f1ea;border-radius:22px 22px 0 0;padding:18px 18px calc(20px + env(safe-area-inset-bottom));text-align:center}
+.binder-sheet img.big{width:min(210px,58vw);border-radius:12px}
+.binder-sheet h3{margin:10px 0 2px;font-size:1.25rem}
+.binder-sheet .meta{color:#a7a7b3;margin:0 0 12px}
+.binder-rows{text-align:left;margin:0 0 14px}
+.binder-rows div{display:flex;justify-content:space-between;gap:14px;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.09)}
+.binder-rows span{color:#a7a7b3}.binder-rows b{text-align:right}
+.binder-sheet .go{display:block;width:100%;min-height:54px;line-height:54px;border-radius:999px;background:#c8ff3d;color:#10130a;font-weight:900;text-decoration:none;margin-bottom:9px}
+.binder-sheet .alt{width:100%;min-height:50px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.binder-wrap.open .binder-open,.binder-page.flip{animation:none}}

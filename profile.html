@@ -16,6 +16,7 @@
   <meta name="apple-mobile-web-app-title" content="Elite Trading Club">
   <link rel="stylesheet" href="/styles.css?v=10">
   <link rel="stylesheet" href="/elite.css?v=8">
+  <link rel="stylesheet" href="/binder.css?v=1">
 <script>/* Kill stale service worker/caches (removed MODERN button kept reappearing) */
 (function(){try{
 if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister();});});}
@@ -66,6 +67,33 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
 
     <section id="dash" hidden>
       <a class="ig-btn continue" href="/inventory" style="display:block;text-align:center;text-decoration:none;margin-bottom:16px">＋ Add inventory</a>
+      <section class="binder-wrap" id="binderWrap" aria-label="My binder">
+        <h2 class="block-title" style="margin:4px 0 0">My binder</h2>
+        <div class="binder-totals" id="binderTotals" aria-label="Inventory totals"></div>
+        <div class="binder-cover">
+          <div class="binder-ghost"><img src="/img/ghost.png" alt=""></div>
+          <p class="binder-title">My Binder</p>
+          <p class="binder-sub" id="binderCount">Your cards live in here</p>
+          <div class="slide-track" id="slideTrack">
+            <div class="slide-fill" id="slideFill"></div>
+            <div class="slide-label">🔒 Slide to open your binder</div>
+            <button type="button" class="slide-knob" id="slideKnob" aria-label="Slide to open your binder">›</button>
+          </div>
+        </div>
+        <div class="binder-open">
+          <div class="binder-book" id="binderBook">
+            <div class="binder-tabs" id="binderTabs" role="tablist" aria-label="Binder sections"></div>
+            <div class="binder-page" id="binderPage"></div>
+            <div class="binder-nav">
+              <button type="button" id="binderPrev">‹ Page</button>
+              <span class="pg" id="binderPageLabel">Page 1 of 1</span>
+              <button type="button" id="binderNext">Page ›</button>
+            </div>
+            <button type="button" class="binder-close" id="binderClose">Close binder</button>
+          </div>
+        </div>
+      </section>
+
       <div class="who">
         <div class="who-ghost" data-ghost-slot aria-hidden="true"></div>
         <div>
@@ -120,6 +148,7 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
   <script src="/profile.js?v=3" defer></script>
   <script src="/ghosts.js?v=4" defer></script>
   <script src="/elite.js?v=8" defer></script>
-  <script src="/profile-extra.js?v=2" defer></script>
+  <script src="/profile-extra.js?v=3" defer></script>
+  <script src="/binder.js?v=1" defer></script>
 </body>
 </html>

@@ -88,7 +88,7 @@
         '<div class="stat-grid">' +
           '<div class="stat"><b>' + cardCount + "</b><span>Cards</span></div>" +
           '<div class="stat"><b>' + stashCount + "</b><span>In stash</span></div>" +
-          '<div class="stat"><b>' + money(summary.inventoryValue) + "</b><span>Collection value</span></div>" +
+          '<div class="stat"><b>' + money(summary.marketValue) + "</b><span>Collection value</span></div>" +
         "</div>" +
       "</section>" +
 

@@ -2246,6 +2246,10 @@
     // Deep link from Search: /inventory?game=onepiece&q=Dracule+Mihawk+ST12-003
     try {
       var params = new URLSearchParams(location.search);
+      var editId = params.get("edit");
+      if (editId && state.user) {
+        renderDashboard(); show("dash"); openEdit(editId);
+      }
       var q = params.get("q");
       if (q) {
         setGame(params.get("game") || "pokemon");
