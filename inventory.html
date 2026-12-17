@@ -308,7 +308,8 @@
       <div id="photoPreview"></div>
       <div id="identifyMsg" role="status" aria-live="polite"></div>
 
-      <div class="hero-search">
+      <p class="hint center"><button type="button" class="back" id="manualToggle" aria-expanded="false">No photo? Search instead</button></p>
+      <div class="hero-search hidden" id="manualBox">
         <div class="field">
           <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
           <label for="manualQuery" class="sr-only">Card name or number</label>
@@ -590,7 +591,7 @@
     <a href="https://www.instagram.com/elitetrading.club/" target="_blank" rel="noopener noreferrer">Instagram @elitetrading.club</a>
   </footer>
 
-  <script src="/inventory.js?v=9" defer></script>
+  <script src="/inventory.js?v=10" defer></script>
   <script src="/retro.js?v=2" defer></script>
   <script src="/elite.js?v=2" defer></script>
 </body>

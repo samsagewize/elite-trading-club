@@ -361,6 +361,11 @@
     $("identifyNote").innerHTML = "";
     searchMarket(q);
   }
+  $("manualToggle").addEventListener("click", function () {
+    var open = $("manualBox").classList.toggle("hidden") === false;
+    $("manualToggle").setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) $("manualQuery").focus();
+  });
   $("manualBtn").addEventListener("click", manualSearch);
   $("manualQuery").addEventListener("keydown", function (e) {
     if (e.key === "Enter") manualSearch();
