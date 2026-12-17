@@ -30,7 +30,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Elite Trading Club">
   <link rel="stylesheet" href="/styles.css?v=11">
-  <link rel="stylesheet" href="/elite.css?v=8">
+  <link rel="stylesheet" href="/elite.css?v=9">
 <script>/* Kill stale service worker/caches (removed MODERN button kept reappearing) */
 (function(){try{
 if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister();});});}
@@ -105,6 +105,12 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
         <p>Conversations and resources that help you build a clearer, more disciplined approach — at your own pace.</p>
       </li>
     </ul>
+    <section class="reward-card" aria-label="Leaderboard" style="max-width:640px;margin:18px auto;text-align:left">
+      <h2>🏆 Leaderboard</h2>
+      <p class="hint">Most cards in the club. Hidden cards never count.</p>
+      <div id="leaderRowsHome"><p class="hint">Loading…</p></div>
+      <p class="hint"><a href="/profile#leaderboard">See your rank on your profile ›</a></p>
+    </section>
   </main>
 
   <footer class="fade">
@@ -115,5 +121,6 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
   <script src="/ghosts.js?v=4" defer></script>
   <script>document.querySelector('.mascot')?.addEventListener('click',e=>{const m=e.currentTarget;m.classList.remove('boo');void m.offsetWidth;m.classList.add('boo')});</script>
   <script src="/elite.js?v=8" defer></script>
+  <script src="/leaderboard.js?v=1" defer></script>
 </body>
 </html>

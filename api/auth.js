@@ -2,6 +2,7 @@
 const { send } = require("./_lib");
 const auth = require("./_auth");
 const rewards = require("./_rewards");
+const store = require("./_store");
 
 function readBody(req) {
   let b = req.body;
@@ -12,6 +13,44 @@ function readBody(req) {
 module.exports = async (req, res) => {
   const action = String((req.query && req.query.action) || "").toLowerCase();
 
+  if (req.method === "GET" && action === "leaderboard") {
+    // Public aggregate only: display name, avatar, card count, value.
+    // Hidden cards never count. No emails, no card lists.
+    try {
+      const me = await auth.currentUser(req);
+      const users = await auth.listUsers();
+      const rows = [];
+      for (let i = 0; i < users.length; i += 20) {
+        const chunk = users.slice(i, i + 20);
+        const invs = await Promise.all(chunk.map((u) =>
+          store.readJSON(`inventory/${u.id}.json`).catch(() => null)));
+        chunk.forEach((u, j) => {
+          if (u.leaderboardOptIn === false) return;
+          const items = (invs[j] && invs[j].items) || [];
+          let cards = 0, value = 0;
+          for (const it of items) {
+            if ((it.collection || "inventory") === "hidden") continue;
+            cards += it.quantity || 0;
+            if (typeof it.marketPrice === "number") value += it.quantity * it.marketPrice;
+          }
+          if (cards > 0) rows.push({
+            id: u.id, name: u.name || "Member", avatar: u.avatar || "",
+            tier: auth.tierFor(u.pointsVerified || 0).name,
+            cards, value: Math.round(value * 100) / 100,
+            me: !!(me && me.id === u.id),
+          });
+        });
+      }
+      rows.sort((a, b) => b.cards - a.cards || b.value - a.value);
+      const ranked = rows.map((r, i) => ({ rank: i + 1, ...r }));
+      const mine = ranked.find((r) => r.me) || null;
+      return send(res, 200, { leaders: ranked.slice(0, 50), me: mine, total: ranked.length });
+    } catch (e) {
+      console.error("leaderboard failed", e && e.message);
+      return send(res, 500, { error: "Leaderboard isn't available right now." });
+    }
+  }
+
   if (req.method === "GET") {
     const user = await auth.currentUser(req);
     if (!user) return send(res, 200, { user: null });
@@ -21,6 +60,23 @@ module.exports = async (req, res) => {
   }
 
   if (req.method !== "POST") return send(res, 405, { error: "Use GET or POST" });
+
+  if (action === "profile") {
+    const user = await auth.currentUser(req);
+    if (!user) return send(res, 401, { error: "Log in to edit your profile." });
+    const b = readBody(req);
+    if (b.name !== undefined) user.name = String(b.name || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    if (b.bio !== undefined) user.bio = String(b.bio || "").replace(/\s+/g, " ").trim().slice(0, 160);
+    if (b.leaderboardOptIn !== undefined) user.leaderboardOptIn = b.leaderboardOptIn !== false;
+    if (b.avatar !== undefined) {
+      const av = String(b.avatar || "");
+      if (av === "") user.avatar = "";
+      else if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(av) && av.length <= 220000) user.avatar = av;
+      else return send(res, 400, { error: "That picture is too big. Try a smaller one." });
+    }
+    await auth.saveUser(user);
+    return send(res, 200, { ok: true, user: auth.publicUser(user) });
+  }
 
   if (action === "logout") {
     auth.clearSession(res);

@@ -4,7 +4,7 @@ const blob = require("@vercel/blob");
 const store = require("./_store");
 
 const GAMES = { pokemon: "Pokémon", onepiece: "One Piece" };
-const TYPES = { bought: "Bought from us", sold: "Sold to us", referral: "Referral" };
+const TYPES = { bought: "Bought", sold: "Sold", referral: "Referral" };
 const POINTS = { perCard: 10, bonus: 5, first: 50, referral: 25 };
 
 function pointsOf(e) {
@@ -140,7 +140,7 @@ async function getPhoto(id) {
 
 function validateBody(b, { isFirst }) {
   const type = String(b.type || "");
-  if (!TYPES[type]) return { error: "Please choose whether you bought this card from us or sold it to us." };
+  if (!TYPES[type]) return { error: "Please choose Bought or Sold." };
   const game = String(b.game || "");
   if (!GAMES[game]) return { error: "Please choose Pokémon or One Piece." };
   const cardName = trim(b.cardName || b.name, 120);

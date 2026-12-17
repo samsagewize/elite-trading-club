@@ -65,7 +65,7 @@
     box.innerHTML = ["bought", "sold"].map((k) => {
       const list = groups[k];
       if (!list.length) return "";
-      const title = k === "bought" ? "Bought from us" : "Sold to us";
+      const title = k === "bought" ? "Bought" : "Sold";
       return `<h3 class="set-head">${title}</h3>` + list.map((e) => {
         const meta = [e.set, e.number && ("#" + e.number), e.condition, e.date].filter(Boolean).join(" · ");
         const photo = e.hasPhoto && e.photoUrl
