@@ -626,7 +626,7 @@
     var query = [p.name, p.number].filter(Boolean).join(" ");
     var pcQuery = [p.name, p.number, p.set].filter(Boolean).join(" ");
     var results = await Promise.allSettled([
-      p.id ? api("/api/tcgplayer?id=" + encodeURIComponent(p.id))
+      p.id ? api("/api/tcgplayer?id=" + encodeURIComponent(p.id) + "&game=" + encodeURIComponent(state.game) + "&q=" + encodeURIComponent(query))
            : Promise.reject(new Error("no product id")),
       api("/api/ebay?game=" + encodeURIComponent(state.game) + "&q=" + encodeURIComponent(query)),
       api("/api/inventory?action=pricecharting&q=" + encodeURIComponent(pcQuery)),
@@ -873,7 +873,35 @@
       tcgSub.push("30-day Near Mint median " + money(nmMedian) +
         " (" + esc(tcg.history.nearMint30dCount) + " sales)");
     }
-    if (p.marketPrice == null && !sales.length) {
+    // Fallback: related printing sales (labeled) + lowest listing, never empty.
+    if (!sales.length && tcg && Array.isArray(tcg.related)) {
+      tcg.related.forEach(function (rel) {
+        (rel.sales || []).forEach(function (s) {
+          state.activity.push({
+            source: "tcgplayer", condition: s.condition || null,
+            date: s.date || null, price: s.price,
+            what: "Related printing: " + rel.product.name +
+              (rel.product.set ? " · " + rel.product.set : "") +
+              (s.condition ? " · " + s.condition : ""),
+            type: "Sale", url: rel.product.url,
+          });
+        });
+      });
+      if (tcg.related.length) {
+        tcgSub.push("No sales for this exact printing yet — showing related printing sales in Activity, labeled.");
+      }
+    }
+    if (!sales.length && tcg && tcg.lowest && tcg.lowest.price != null) {
+      state.activity.push({
+        source: "tcgplayer", condition: null, date: null,
+        price: tcg.lowest.price,
+        what: "Lowest listing now" + (tcg.lowest.listings ? " · " + tcg.lowest.listings + " listings" : ""),
+        type: "Listing", url: tcg.lowest.url,
+      });
+      tcgSub.push("Lowest listing " + money(tcg.lowest.price) + " in Activity.");
+    }
+    if (p.marketPrice == null && !sales.length &&
+        !(tcg && ((tcg.related || []).length || tcg.lowest))) {
       tcgSub.push("No TCGplayer price came back.");
       state.actNotes.tcgplayer = "No TCGplayer sales came back for this card.";
     }

@@ -55,7 +55,7 @@
     }
     return state.items.filter(function (it) {
       var col = it.collection || "inventory";
-      if (state.tab === "inventory") return col === "inventory" || !!binderName(col);
+      if (state.tab === "inventory") return col === "inventory";
       return col === state.tab;
     }).map(function (it) {
       return {
@@ -108,7 +108,8 @@
     var slice = list.slice(state.page * PER_PAGE, state.page * PER_PAGE + PER_PAGE);
     var page = $("binderPage");
     if (!list.length) {
-      var em = EMPTY[state.tab];
+      var em = EMPTY[state.tab] || ["This binder is empty",
+        "Tap a card in My inventory and move it here, or save new scans into this binder."];
       page.innerHTML = '<div class="binder-empty"><b>' + esc(em[0]) + "</b>" + esc(em[1]) +
         '<br><br><a href="/inventory" style="color:#c8ff3d;font-weight:900">📷 Scan a card</a></div>';
     } else {
@@ -125,8 +126,11 @@
     $("binderNext").disabled = state.page >= pages - 1;
   }
 
+  function allTabs() {
+    return TABS.concat(state.binders.map(function (b) { return [b.id, "📒 " + b.name]; }));
+  }
   function renderTabs() {
-    $("binderTabs").innerHTML = TABS.map(function (t) {
+    $("binderTabs").innerHTML = allTabs().map(function (t) {
       return '<button type="button" data-tab="' + t[0] + '"' +
         (state.tab === t[0] ? ' class="sel" aria-selected="true"' : "") + ">" + t[1] + "</button>";
     }).join("");
@@ -201,6 +205,15 @@
       '<p class="bedit-label">How many?</p>' +
       '<div class="bedit-qty"><button type="button" id="bMinus" aria-label="One less">\u2212</button>' +
       '<b id="bQty">' + qty + '</b><button type="button" id="bPlus" aria-label="One more">+</button></div>' +
+      '<p class="bedit-label">Move to</p>' +
+      '<div class="bedit-chips" role="group" aria-label="Move to binder">' +
+      [["inventory", "My inventory"], ["stash", "Show stash"], ["hidden", "Hidden"]]
+        .concat(state.binders.map(function (b) { return [b.id, "📒 " + b.name]; }))
+        .map(function (o) {
+          return '<button type="button" data-dest="' + esc(o[0]) + '"' +
+            (o[0] === (e.collection || "inventory") ? ' class="sel"' : "") +
+            ">" + esc(o[1]) + "</button>";
+        }).join("") + "</div>" +
       '<p class="bedit-msg" role="status" aria-live="polite"></p>' +
       '<button type="button" class="go" id="bSave">Save changes</button>' +
       '<button type="button" class="alt">Back to binder</button></div>';
@@ -224,6 +237,15 @@
         });
       });
     });
+    var dest = e.collection || "inventory";
+    Array.prototype.forEach.call(sheet.querySelectorAll("[data-dest]"), function (el) {
+      el.addEventListener("click", function () {
+        dest = el.dataset.dest;
+        Array.prototype.forEach.call(sheet.querySelectorAll("[data-dest]"), function (x) {
+          x.classList.toggle("sel", x === el);
+        });
+      });
+    });
     sheet.querySelector("#bMinus").addEventListener("click", function () {
       qty = Math.max(1, qty - 1); sheet.querySelector("#bQty").textContent = qty;
     });
@@ -240,7 +262,7 @@
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action: "edit-item", itemId: e.itemId, condition: cond,
-            quantity: qty, collection: e.collection || "inventory",
+            quantity: qty, collection: dest,
             paidStatus: paid,
             paidPer: paidVal === "" ? 0 : Number(paidVal),
             askPrice: askVal === "" ? null : Number(askVal),
@@ -267,7 +289,7 @@
       state.binders = d.binders || [];
       state.summary = d.summary || {};
       state.loaded = true;
-      renderTotals(); renderTabs(); renderPage(false);
+      renderTotals(); renderTabs(); renderPage(false); renderBinderList();
     } catch (e) {}
   }
 
@@ -325,6 +347,117 @@
     if (dx < -55) { state.page++; renderPage(true); }
     else if (dx > 55) { state.page--; renderPage(true); }
   }, { passive: true });
+
+  /* Custom digital binders: list + create (name, color, style, ghost). */
+  var COLORS = [["lime", "#c8ff3d"], ["gold", "#d4a017"], ["violet", "#8b5cf6"],
+    ["cyan", "#3bb8f0"], ["rose", "#f472b6"], ["mint", "#6ee7b7"], ["black", "#23262e"]];
+  var cbColor = "lime", cbStyle = "classic", cbGhost = "original";
+  var cbBox = document.createElement("section");
+  cbBox.className = "custom-binders";
+  cbBox.innerHTML = "<h3>📒 My custom binders</h3>" +
+    '<div id="cbList" class="cb-list"></div>' +
+    '<button type="button" class="cb-new" id="cbNew">＋ Create a binder</button>' +
+    '<div id="cbForm" class="cb-form" hidden>' +
+      '<label>Binder name<input id="cbName" maxlength="40" placeholder="e.g. PSA slabs, Trade bait, One Piece promos"></label>' +
+      '<p class="bedit-label">Cover color</p><div class="bedit-chips" id="cbColors">' +
+      COLORS.map(function (c) {
+        return '<button type="button" data-color="' + c[0] + '" aria-label="' + c[0] +
+          '" style="background:' + c[1] + ';width:44px;padding:0"></button>';
+      }).join("") + "</div>" +
+      '<p class="bedit-label">Cover style</p><div class="bedit-chips" id="cbStyles">' +
+      ["classic", "holo", "matte", "retro"].map(function (s) {
+        return '<button type="button" data-style="' + s + '">' + s + "</button>";
+      }).join("") + "</div>" +
+      '<p class="bedit-label">Ghost on cover</p><div class="bedit-chips" id="cbGhosts">' +
+      [["original", "👻 Original"], ["crown", "👑 Crown"], ["shades", "🕶 Shades"], ["star", "⭐ Star"]]
+        .map(function (g) {
+          return '<button type="button" data-ghost="' + g[0] + '">' + g[1] + "</button>";
+        }).join("") + "</div>" +
+      '<p class="bedit-msg" id="cbMsg" role="status"></p>' +
+      '<button type="button" class="cb-create" id="cbCreate">Create binder</button></div>';
+  wrap.parentNode.insertBefore(cbBox, wrap.nextSibling);
+  function chipPick(boxId, attr, set) {
+    var box = document.getElementById(boxId);
+    Array.prototype.forEach.call(box.querySelectorAll("button"), function (el) {
+      el.addEventListener("click", function () {
+        set(el.dataset[attr]);
+        Array.prototype.forEach.call(box.querySelectorAll("button"), function (x) {
+          x.classList.toggle("sel", x === el);
+        });
+      });
+    });
+    var first = box.querySelector("button"); if (first) first.classList.add("sel");
+  }
+  chipPick("cbColors", "color", function (v) { cbColor = v; });
+  chipPick("cbStyles", "style", function (v) { cbStyle = v; });
+  chipPick("cbGhosts", "ghost", function (v) { cbGhost = v; });
+  document.getElementById("cbNew").addEventListener("click", function () {
+    var f = document.getElementById("cbForm"); f.hidden = !f.hidden;
+  });
+  document.getElementById("cbCreate").addEventListener("click", async function () {
+    var name = document.getElementById("cbName").value.trim();
+    var msg = document.getElementById("cbMsg");
+    if (!name) { msg.textContent = "Name the binder first."; return; }
+    try {
+      var r = await fetch("/api/inventory", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "binder-create", name: name,
+          color: cbColor, style: cbStyle, ghost: cbGhost }),
+      });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(d.error || "Could not create binder.");
+      document.getElementById("cbForm").hidden = true;
+      document.getElementById("cbName").value = "";
+      await load();
+      if (d.binder) { state.tab = d.binder.id; state.page = 0; renderTabs(); renderPage(true); }
+    } catch (err) { msg.textContent = err.message; }
+  });
+  function renderBinderList() {
+    var box = document.getElementById("cbList");
+    if (!box) return;
+    if (!state.binders.length) {
+      box.innerHTML = '<p class="cb-empty">No custom binders yet. Make one for slabs, trade bait, promos — whatever you collect.</p>';
+      return;
+    }
+    box.innerHTML = state.binders.map(function (b) {
+      var n = state.items.filter(function (i) { return i.collection === b.id; })
+        .reduce(function (s, i) { return s + (i.quantity || 0); }, 0);
+      var col = (COLORS.find(function (c) { return c[0] === b.color; }) || COLORS[0])[1];
+      return '<button type="button" class="cb-card tilt" data-binder="' + esc(b.id) +
+        '" style="--cb:' + col + '"><span class="cb-ghost">👻</span><b>' + esc(b.name) +
+        "</b><span>" + n + (n === 1 ? " card" : " cards") + " · " + esc(b.style || "classic") +
+        "</span></button>";
+    }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll("[data-binder]"), function (el) {
+      el.addEventListener("click", function () {
+        state.tab = el.dataset.binder; state.page = 0;
+        wrap.classList.add("open"); renderTabs(); renderPage(true);
+        wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+    bindTilt(box);
+  }
+
+  /* Tasteful 3D tilt/shine (CSS 3D, pointer-driven; off for reduced motion). */
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function bindTilt(root) {
+    if (reduceMotion || !root) return;
+    Array.prototype.forEach.call(root.querySelectorAll(".tilt,.binder-cover,.pocket"), function (el) {
+      if (el.dataset.tiltBound) return; el.dataset.tiltBound = "1";
+      el.addEventListener("pointermove", function (ev) {
+        var r = el.getBoundingClientRect();
+        var x = (ev.clientX - r.left) / r.width - 0.5;
+        var y = (ev.clientY - r.top) / r.height - 0.5;
+        el.style.transform = "perspective(700px) rotateY(" + (x * 10) + "deg) rotateX(" + (-y * 10) + "deg)";
+        el.style.setProperty("--shine-x", ((x + 0.5) * 100) + "%");
+        el.style.setProperty("--shine-y", ((y + 0.5) * 100) + "%");
+      });
+      el.addEventListener("pointerleave", function () { el.style.transform = ""; });
+    });
+  }
+  bindTilt(wrap);
+  new MutationObserver(function () { bindTilt(wrap); })
+    .observe($("binderPage"), { childList: true });
 
   renderTotals(); renderTabs(); renderPage(false);
   load();

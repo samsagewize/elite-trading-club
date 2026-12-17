@@ -517,7 +517,12 @@ module.exports = async (req, res) => {
       if (data.binders.length >= 50) return send(res, 400, { error: "That's a lot of binders — 50 max." });
       const existing = data.binders.find(
         (x) => x.name.toLowerCase() === name.toLowerCase());
-      const binder = existing || { id: newId(), name, createdAt: now };
+      const COLORS = ["lime", "gold", "violet", "cyan", "rose", "mint", "black"];
+      const STYLES = ["classic", "holo", "matte", "retro"];
+      const binder = existing || { id: newId(), name, createdAt: now,
+        color: COLORS.includes(b.color) ? b.color : "lime",
+        style: STYLES.includes(b.style) ? b.style : "classic",
+        ghost: str(b.ghost, 24) || "original" };
       if (!existing) data.binders.push(binder);
       await saveData(user.id, data);
       return send(res, 200, payload(data, { binder }));

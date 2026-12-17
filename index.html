@@ -30,7 +30,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Elite Trading Club">
   <link rel="stylesheet" href="/styles.css?v=11">
-  <link rel="stylesheet" href="/elite.css?v=10">
+  <link rel="stylesheet" href="/elite.css?v=11">
 <script>/* Kill stale service worker/caches (removed MODERN button kept reappearing) */
 (function(){try{
 if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister();});});}
@@ -130,5 +130,6 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
   <script>document.querySelector('.mascot')?.addEventListener('click',e=>{const m=e.currentTarget;m.classList.remove('boo');void m.offsetWidth;m.classList.add('boo')});</script>
   <script src="/elite.js?v=8" defer></script>
   <script src="/leaderboard.js?v=1" defer></script>
+  <script src="/vibe3d.js?v=1" defer></script>
 </body>
 </html>

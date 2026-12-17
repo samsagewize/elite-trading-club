@@ -192,3 +192,6 @@ body.etc-intro-lock{overflow:hidden}
 .welcome-steps li{background:#14161c;border-radius:18px;padding:16px;display:grid;gap:4px}
 .welcome-steps b{color:#c8ff3d}
 .welcome-binder{max-width:640px;margin:18px auto;padding:22px;border-radius:24px;background:#14161c;text-align:center}
+.mascot{position:relative}
+.vibe3d{position:absolute;inset:-12% -18%;width:136%;height:124%;pointer-events:none;z-index:0}
+.mascot .logo{position:relative;z-index:1}

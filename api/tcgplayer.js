@@ -54,12 +54,34 @@ module.exports = async (req, res) => {
     if (id) {
       if (!/^\d{1,9}$/.test(String(id))) return send(res, 400, { error: "Bad product id" });
       const r = await salesFor(id);
-      if (!r.sales.length && r.error) return send(res, 502, { error: "TCGplayer did not answer.", blocked: true });
+      // Never empty: promos/variants with no sales fall back to related
+      // printings' real sales (labeled) + lowest listings.
+      let related = [], lowest = null;
+      if (!r.sales.length && GAMES[game] && cleanQuery(q)) {
+        try {
+          const products = await searchProducts(game, cleanQuery(q), 12);
+          const exact = products.find((x) => x.id === Number(id));
+          if (exact && exact.lowestPrice != null) {
+            lowest = { price: exact.lowestPrice, listings: exact.listings,
+              marketPrice: exact.marketPrice, url: exact.url };
+          }
+          const others = products.filter((x) => x.id !== Number(id)).slice(0, 5);
+          const got = await Promise.allSettled(others.map(async (x) => {
+            const s = await latestSales(x.id).catch(() => []);
+            return { product: x, sales: s.slice(0, 5) };
+          }));
+          related = got.filter((g) => g.status === "fulfilled" && g.value.sales.length)
+            .map((g) => g.value).slice(0, 3);
+        } catch (e) { /* fallback is best-effort */ }
+      }
+      if (!r.sales.length && !related.length && !lowest && r.error) {
+        return send(res, 502, { error: "TCGplayer did not answer.", blocked: true });
+      }
       return send(res, 200, {
         source: "TCGplayer latest sales",
         productId: Number(id),
         url: `https://www.tcgplayer.com/product/${id}`,
-        ...r,
+        ...r, related, lowest,
       }, 300);
     }
     if (!GAMES[game]) return send(res, 400, { error: "Only Pokémon and One Piece are supported." });
