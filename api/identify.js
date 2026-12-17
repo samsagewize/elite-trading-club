@@ -87,7 +87,6 @@ async function viaGemini(key, image, model, timeoutMs) {
           { text: "Identify this card." },
           { inline_data: { mime_type: m[1], data: m[2] } }] }],
         generationConfig: { temperature: 0, maxOutputTokens: 300,
-          thinkingConfig: { thinkingBudget: 0 },
           responseMimeType: "application/json", responseSchema: SCHEMA },
       }) },
     timeoutMs);
