@@ -5,7 +5,7 @@
 // Never put the service_role key in the browser or in chat; server env only
 // if ever needed (this layer intentionally uses the anon key + RLS).
 
-const GHOSTS = ["classic", "gold", "mint", "violet", "rose", "cyan", "shadow", "pumpkin"];
+const GHOSTS = ["original", "classic", "gold", "mint", "violet", "rose", "cyan", "shadow", "pumpkin"];
 
 function config() {
   const url = String(process.env.SUPABASE_URL || "").replace(/\/+$/, "");
@@ -13,7 +13,7 @@ function config() {
   return url && key ? { url, key } : null;
 }
 function configured() { return !!config(); }
-function cleanGhost(v) { return GHOSTS.includes(v) ? v : "classic"; }
+function cleanGhost(v) { return GHOSTS.includes(v) ? v : "original"; }
 
 // Upsert a profile row keyed by the existing account id (text).
 // Returns { configured, saved } and never throws to the caller.

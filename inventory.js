@@ -18,6 +18,12 @@
     matches: [],
     selected: null,
     estimate: null,
+    grade: "Near Mint",   // condition/grade chip on the detail screen
+    actTab: "all",        // all | tcgplayer | ebay | pricecharting | psa | beckett
+    activity: [],         // merged sales/activity rows for the open card
+    actNotes: {},         // per-source honest status (blocked, needs token…)
+    actLinks: {},         // per-source tap-through links
+    marketRaw: null,      // last source payloads, for re-render on grade change
     pct: null,            // active offer % preset, null = manual price
     deal: [],             // lines: {side, card, condition, quantity, pricePer, market}
     dest: "inventory",
@@ -432,22 +438,26 @@
           '”. Go back and check the spelling, or add the card number.</div>';
         return;
       }
+      state.selected = null;
+      $("cardMarket").classList.add("hidden");
+      $("matchBox").classList.remove("hidden");
       renderMatches();
-      selectMatch(0);
+      window.scrollTo(0, 0);
     } catch (e) {
       $("matches").innerHTML = '<div class="notice err">' + esc(e.message) + "</div>";
     }
   }
 
   function renderMatches() {
-    $("matchBox").classList.toggle("hidden", state.matches.length < 2);
+    $("matchBox").classList.toggle("hidden", !state.matches.length);
     $("matches").innerHTML = state.matches.map(function (p, i) {
       return '<button type="button" class="match' +
         (state.selected && state.selected.id === p.id ? " sel" : "") +
-        '" data-i="' + i + '">' +
+        '" data-i="' + i + '" aria-label="See prices and activity for ' + esc(p.name) + '">' +
         (p.image ? '<img alt="" src="' + esc(p.image) + '">' : "") +
         '<div class="nm">' + esc(p.name) + "</div>" +
-        '<div class="st">' + esc(p.set || "") + (p.number ? " · " + esc(p.number) : "") + "</div>" +
+        '<div class="st">' + esc(p.set || "") + (p.number ? " · " + esc(p.number) : "") +
+        '<div class="tap-hint">Tap for prices &amp; activity ›</div></div>' +
         '<div class="pr">' + (p.marketPrice != null ? money(p.marketPrice) + " market" : "No market price") + "</div>" +
         "</button>";
     }).join("");
@@ -456,23 +466,100 @@
     });
   }
 
+  // ---------- detail: tap a possibility -> prices + activity by place ----------
+  var GRADES = ["Near Mint", "Lightly Played", "Moderately Played",
+    "Heavily Played", "Damaged",
+    "PSA 10", "PSA 9", "PSA 8", "BGS 10", "BGS 9.5", "BGS 9"];
+  function isGraded(g) { return /^(PSA|BGS) /.test(g || ""); }
+  function gradeSource(g) {
+    if (/^PSA /.test(g || "")) return "psa";
+    if (/^BGS /.test(g || "")) return "beckett";
+    return null;
+  }
+  function ebayUrl(query, sold) {
+    return "https://www.ebay.com/sch/i.html?_nkw=" + encodeURIComponent(query) +
+      (sold ? "&LH_Sold=1&LH_Complete=1" : "&LH_BIN=1") + "&_sop=13&_ipg=60";
+  }
+  function cardQuery(p, extra) {
+    var gameWord = state.game === "onepiece" ? "one piece" : "pokemon";
+    return [gameWord, p.name.replace(/\s*\([^)]*\)\s*$/, ""), p.number, extra]
+      .filter(Boolean).join(" ");
+  }
+  function renderGradeChips() {
+    $("gradeChips").innerHTML = GRADES.map(function (g) {
+      return '<button type="button" data-grade="' + esc(g) + '"' +
+        (state.grade === g ? ' class="sel"' : "") + ">" + esc(g) + "</button>";
+    }).join("");
+    Array.prototype.forEach.call($("gradeChips").querySelectorAll("[data-grade]"),
+      function (el) {
+        el.addEventListener("click", function () { setGrade(el.dataset.grade); });
+      });
+  }
+  function setGrade(g) {
+    state.grade = g;
+    $("fCondition").value = g;
+    renderGradeChips();
+    var src = gradeSource(g);
+    if (src) state.actTab = src;
+    if (state.selected && state.marketRaw) {
+      renderMarket(state.selected, state.marketRaw);
+      renderPresets();
+      applyDefaultOffer();
+      // Graded activity comes from eBay sold for that exact grade.
+      if (src) loadGradedActivity(state.selected, g);
+    }
+  }
+  $("fCondition").addEventListener("change", function () {
+    if (GRADES.indexOf($("fCondition").value) >= 0) setGrade($("fCondition").value);
+  });
+  $("backToMatches").addEventListener("click", function () {
+    $("cardMarket").classList.add("hidden");
+    $("matchBox").classList.remove("hidden");
+    renderMatches();
+    window.scrollTo(0, 0);
+  });
+
   async function selectMatch(i) {
     var p = state.matches[i];
     if (!p) return;
     state.selected = p;
     state.estimate = null;
     state.pct = null;
-    renderMatches();
+    state.actTab = "all";
+    state.activity = [];
+    state.actNotes = {};
+    state.actLinks = {};
+    state.marketRaw = null;
+    // A scanned slab starts on its grade; anything else starts Near Mint.
+    var slab = state.identified && state.identified.graded
+      ? String(state.identified.graded).toUpperCase()
+          .replace(/^BECKETT/, "BGS").replace(/\s+/g, " ").trim()
+      : null;
+    state.grade = GRADES.indexOf(slab) >= 0 ? slab : "Near Mint";
+    $("fCondition").value = state.grade;
+    // One obvious path: possibilities list -> this detail screen.
+    $("matchBox").classList.add("hidden");
     $("cardMarket").classList.remove("hidden");
+    window.scrollTo(0, 0);
     $("marketCard").innerHTML =
       '<div class="card-head">' +
       (p.image ? '<img alt="" src="' + esc(p.image) + '">' : "") +
       '<div><div class="nm">' + esc(p.name) + "</div>" +
       '<div class="muted small">' + esc(p.set || "") +
       (p.number ? " · " + esc(p.number) : "") +
-      (p.rarity ? " · " + esc(p.rarity) : "") + "</div></div></div>";
+      (p.rarity ? " · " + esc(p.rarity) : "") + "</div>" +
+      (p.marketPrice != null
+        ? '<div class="muted small">TCGplayer market ' + money(p.marketPrice) +
+          (p.lowestPrice != null ? " · lowest " + money(p.lowestPrice) : "") +
+          (p.listings != null ? " · " + esc(p.listings) + " listings" : "") + "</div>"
+        : "") +
+      "</div></div>";
+    renderGradeChips();
+    renderActTabs();
+    $("activityList").innerHTML =
+      '<div class="notice"><span class="spin"></span>Loading activity…</div>';
     $("sources").innerHTML =
-      '<div class="notice"><span class="spin"></span>Pulling TCGplayer, eBay and PriceCharting…</div>';
+      '<div class="notice"><span class="spin"></span>Pulling TCGplayer, eBay, PriceCharting, PSA and Beckett…</div>';
     $("estimate").innerHTML = "";
     notice($("logMsg"), "");
     $("fVariant").value =
@@ -486,11 +573,41 @@
            : Promise.reject(new Error("no product id")),
       api("/api/ebay?game=" + encodeURIComponent(state.game) + "&q=" + encodeURIComponent(query)),
       api("/api/inventory?action=pricecharting&q=" + encodeURIComponent(pcQuery)),
+      api("/api/ebay?game=" + encodeURIComponent(state.game) + "&q=" +
+        encodeURIComponent(query + " " + (gradeSource(state.grade) === "psa" ? state.grade : "PSA 10"))),
+      api("/api/ebay?game=" + encodeURIComponent(state.game) + "&q=" +
+        encodeURIComponent(query + " " + (gradeSource(state.grade) === "beckett" ? state.grade : "BGS 9.5"))),
     ]);
     if (state.selected !== p) return;
-    renderMarket(p, results[0], results[1], results[2]);
+    state.marketRaw = results;
+    renderMarket(p, results);
     renderPresets();
     applyDefaultOffer();
+  }
+
+  // Extra eBay pull when the exact grade changes (PSA 9, BGS 10…).
+  async function loadGradedActivity(p, grade) {
+    var src = gradeSource(grade);
+    if (!src) return;
+    var query = [p.name, p.number, grade].filter(Boolean).join(" ");
+    try {
+      var ebay = await api("/api/ebay?game=" + encodeURIComponent(state.game) +
+        "&q=" + encodeURIComponent(query));
+      if (state.selected !== p || state.grade !== grade) return;
+      state.activity = state.activity.filter(function (a) { return a.source !== src; });
+      (ebay.sales || []).forEach(function (s) {
+        state.activity.push({
+          source: src, date: s.date || null, price: s.price,
+          what: grade + " · eBay sold", type: "Sale", url: s.url || ebay.url,
+        });
+      });
+      state.actNotes[src] = ebay.sales && ebay.sales.length ? ""
+        : (ebay.blocked
+          ? "eBay blocks cloud servers from reading " + grade +
+            " sold prices in-app — tap through for the real sales."
+          : "No " + grade + " eBay sales came back.");
+      renderActivity();
+    } catch (e) { /* links below still work */ }
   }
 
   function sourceRow(title, amt, sub) {
@@ -499,79 +616,259 @@
       (amt != null ? '<div class="amt">' + money(amt) + "</div>" : "") + "</div>";
   }
 
-  function renderMarket(p, tcgR, ebayR, pcR) {
+  var ACT_TABS = [
+    ["all", "All"], ["tcgplayer", "TCGplayer"], ["ebay", "eBay"],
+    ["pricecharting", "PriceCharting"], ["psa", "PSA"], ["beckett", "Beckett"],
+  ];
+  function renderActTabs() {
+    $("actTabs").innerHTML = ACT_TABS.map(function (t) {
+      return '<button type="button" data-tab="' + t[0] + '"' +
+        (state.actTab === t[0] ? ' class="sel"' : "") + ">" + t[1] + "</button>";
+    }).join("");
+    Array.prototype.forEach.call($("actTabs").querySelectorAll("[data-tab]"),
+      function (el) {
+        el.addEventListener("click", function () {
+          state.actTab = el.dataset.tab;
+          renderActTabs();
+          renderActivity();
+        });
+      });
+  }
+  function fmtDate(d) {
+    if (!d) return "Current";
+    var s = String(d).slice(0, 10);
+    var dt = new Date(s + "T12:00:00");
+    return isNaN(dt) ? s : dt.toLocaleDateString("en-US",
+      { month: "short", day: "numeric", year: "numeric" });
+  }
+  function renderActivity() {
+    renderActTabs();
+    var tab = state.actTab;
+    var rows = state.activity
+      .filter(function (a) { return tab === "all" || a.source === tab; })
+      .slice()
+      .sort(function (a, b) {
+        return String(b.date || "9999").localeCompare(String(a.date || "9999"));
+      });
+    var html = "";
+    if (tab !== "all" && state.actNotes[tab]) {
+      html += '<div class="notice">' + esc(state.actNotes[tab]) + "</div>";
+    }
+    if (tab === "all") {
+      ["ebay", "pricecharting", "psa", "beckett"].forEach(function (k) {
+        if (state.actNotes[k] &&
+            !state.activity.some(function (a) { return a.source === k; })) {
+          html += '<div class="notice">' + esc(state.actNotes[k]) + "</div>";
+        }
+      });
+    }
+    html += rows.map(function (a) {
+      var srcName = { tcgplayer: "TCGplayer", ebay: "eBay",
+        pricecharting: "PriceCharting", psa: "PSA", beckett: "Beckett" }[a.source];
+      return '<div class="act-row"><div>' +
+        '<div class="what">' + esc(srcName) + " · " + esc(a.type || "Sale") +
+        (a.what ? " · " + esc(a.what) : "") + "</div>" +
+        '<div class="when">' + esc(fmtDate(a.date)) +
+        (a.url ? ' · <a href="' + esc(a.url) + '" target="_blank" rel="noopener">View ›</a>' : "") +
+        "</div></div>" +
+        '<div class="amt">' + money(a.price) + "</div></div>";
+    }).join("");
+    if (!rows.length && tab === "all") {
+      html += '<div class="notice">No sales came back from any place yet — use the links below.</div>';
+    }
+    var links = tab === "all"
+      ? [].concat(state.actLinks.ebay || [], state.actLinks.pricecharting || [],
+          state.actLinks.psa || [], state.actLinks.beckett || [],
+          state.actLinks.tcgplayer || [])
+      : (state.actLinks[tab] || []);
+    if (links.length) {
+      html += '<div class="src-links">' + links.map(function (l) {
+        return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' +
+          esc(l.label) + " ›</a>";
+      }).join("") + "</div>";
+    }
+    $("activityList").innerHTML = html;
+  }
+
+  function renderMarket(p, results) {
+    var tcgR = results[0], ebayR = results[1], pcR = results[2];
+    var psaR = results[3], bgsR = results[4];
     var values = [];
     var html = "";
+    state.activity = [];
+    state.actNotes = {};
+    state.actLinks = {
+      tcgplayer: p.url ? [{ label: "TCGplayer card page", url: p.url }] : [],
+      ebay: [
+        { label: "eBay sold", url: ebayUrl(cardQuery(p), true) },
+        { label: "eBay active listings", url: ebayUrl(cardQuery(p), false) },
+      ],
+      psa: [
+        { label: "eBay PSA sold", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "psa" ? state.grade : "PSA 10"), true) },
+        { label: "eBay PSA listings", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "psa" ? state.grade : "PSA 10"), false) },
+      ],
+      beckett: [
+        { label: "eBay Beckett sold", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "beckett" ? state.grade : "BGS 9.5"), true) },
+        { label: "eBay Beckett listings", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "beckett" ? state.grade : "BGS 9.5"), false) },
+      ],
+      pricecharting: [],
+    };
 
+    // TCGplayer: market + every recent sale returned.
     var tcg = tcgR.status === "fulfilled" ? tcgR.value : null;
     var sales = (tcg && tcg.sales) || [];
     var nmMedian = tcg && tcg.history ? tcg.history.nearMint30dMedian : null;
+    sales.forEach(function (s) {
+      state.activity.push({
+        source: "tcgplayer", date: s.date || null, price: s.price,
+        what: [s.condition, s.variant, s.quantity > 1 ? "qty " + s.quantity : "",
+          s.shipping ? "+ " + money(s.shipping) + " ship" : ""]
+          .filter(Boolean).join(" · "),
+        type: "Sale", url: p.url,
+      });
+    });
     var tcgSub = [];
     if (p.marketPrice != null) {
-      tcgSub.push("Market price");
-      values.push({ label: "TCGplayer market", value: p.marketPrice });
+      tcgSub.push("Market price" +
+        (p.lowestPrice != null ? " · lowest listing " + money(p.lowestPrice) : ""));
+      if (!isGraded(state.grade)) {
+        values.push({ label: "TCGplayer market", value: p.marketPrice });
+      }
     }
-    sales.slice(0, 3).forEach(function (s) {
-      tcgSub.push("Sold " + money(s.price) +
-        (s.condition ? " · " + esc(s.condition) : "") +
-        (s.date ? " · " + esc(String(s.date).slice(0, 10)) : ""));
-    });
+    if (sales.length) {
+      tcgSub.push(sales.length + " recent sales in Activity below");
+    }
     if (nmMedian != null) {
       tcgSub.push("30-day Near Mint median " + money(nmMedian) +
         " (" + esc(tcg.history.nearMint30dCount) + " sales)");
     }
-    if (p.marketPrice == null && !sales.length) tcgSub.push("No TCGplayer price came back.");
-    if (p.url) tcgSub.push('<a href="' + esc(p.url) + '" target="_blank" rel="noopener">TCGplayer ›</a>');
+    if (p.marketPrice == null && !sales.length) {
+      tcgSub.push("No TCGplayer price came back.");
+      state.actNotes.tcgplayer = "No TCGplayer sales came back for this card.";
+    }
     html += sourceRow("TCGplayer", p.marketPrice, tcgSub.join("<br>"));
 
+    // eBay raw sold.
     var ebay = ebayR.status === "fulfilled" ? ebayR.value : null;
     var ebayAmt = null, ebaySub = [];
     if (ebay && ebay.sales && ebay.sales.length) {
       var ebayMedian = median(ebay.sales.map(function (s) { return s.price; }));
       ebayAmt = ebay.sales[0].price;
-      ebay.sales.slice(0, 3).forEach(function (s) {
-        ebaySub.push("Sold " + money(s.price) +
-          (s.date ? " · " + esc(s.date) : ""));
+      ebay.sales.forEach(function (s) {
+        state.activity.push({
+          source: "ebay", date: s.date || null, price: s.price,
+          what: s.title || "Raw", type: "Sold", url: s.url || ebay.url,
+        });
       });
+      ebaySub.push(ebay.sales.length + " recent sales in Activity below");
       if (ebayMedian != null) {
         ebaySub.push("Median of " + ebay.sales.length + " recent sales: " + money(ebayMedian));
-        values.push({ label: "eBay sold median", value: ebayMedian });
+        if (!isGraded(state.grade)) {
+          values.push({ label: "eBay sold median", value: ebayMedian });
+        }
       }
     } else if (ebay && ebay.blocked) {
-      ebaySub.push("eBay blocks cloud servers from reading sold prices — tap through for the real listings.");
+      ebaySub.push("Sold prices blocked in-app — tap eBay sold in Activity.");
+      state.actNotes.ebay =
+        "eBay blocks cloud servers from reading sold prices in-app — tap through for the real sales and listings.";
     } else {
       ebaySub.push("No eBay sold listings came back.");
-    }
-    if (ebay && ebay.url) {
-      ebaySub.push('<a href="' + esc(ebay.url) + '" target="_blank" rel="noopener">eBay sold listings ›</a>');
+      state.actNotes.ebay = "No eBay sold listings came back.";
     }
     html += sourceRow("eBay sold", ebayAmt, ebaySub.join("<br>"));
 
+    // PriceCharting.
     var pc = pcR.status === "fulfilled" ? pcR.value : null;
     var pcAmt = null, pcSub = [];
-    if (pc && pc.product && pc.product.ungraded != null) {
-      pcAmt = pc.product.ungraded;
-      pcSub.push("Ungraded" + (pc.product.name ? " · " + esc(pc.product.name) : ""));
-      if (pc.product.graded != null) pcSub.push("Graded: " + money(pc.product.graded));
-      values.push({ label: "PriceCharting ungraded", value: pc.product.ungraded });
+    if (pc && pc.searchUrl) {
+      state.actLinks.pricecharting = [{ label: "PriceCharting", url: pc.searchUrl }];
+    }
+    if (pc && pc.product && (pc.product.ungraded != null || pc.product.graded != null)) {
+      pcAmt = isGraded(state.grade) && pc.product.graded != null
+        ? pc.product.graded : pc.product.ungraded;
+      if (pc.product.ungraded != null) {
+        pcSub.push("Ungraded " + money(pc.product.ungraded));
+        state.activity.push({ source: "pricecharting", date: null,
+          price: pc.product.ungraded, what: "Ungraded price", type: "Price",
+          url: pc.searchUrl });
+        if (!isGraded(state.grade)) {
+          values.push({ label: "PriceCharting ungraded", value: pc.product.ungraded });
+        }
+      }
+      if (pc.product.graded != null) {
+        pcSub.push("Graded " + money(pc.product.graded));
+        state.activity.push({ source: "pricecharting", date: null,
+          price: pc.product.graded, what: "Graded price", type: "Price",
+          url: pc.searchUrl });
+        if (isGraded(state.grade)) {
+          values.push({ label: "PriceCharting graded", value: pc.product.graded });
+        }
+      }
+      if (pc.product.bgs10 != null) {
+        pcSub.push("BGS 10 " + money(pc.product.bgs10));
+        state.activity.push({ source: "beckett", date: null,
+          price: pc.product.bgs10, what: "PriceCharting BGS 10 price",
+          type: "Price", url: pc.searchUrl });
+      }
+      if (pc.product.salesVolume != null) {
+        pcSub.push(esc(pc.product.salesVolume) + " sales/yr on PriceCharting");
+      }
     } else if (pc && pc.needsToken) {
       pcSub.push("Live prices need a paid PriceCharting token — tap through for now.");
+      state.actNotes.pricecharting =
+        "PriceCharting live prices need a paid subscription token — tap through to see its prices and sales.";
     } else {
       pcSub.push(esc((pc && pc.message) || "No PriceCharting price came back."));
-    }
-    if (pc && pc.searchUrl) {
-      pcSub.push('<a href="' + esc(pc.searchUrl) + '" target="_blank" rel="noopener">PriceCharting ›</a>');
+      state.actNotes.pricecharting =
+        (pc && pc.message) || "No PriceCharting price came back.";
     }
     html += sourceRow("PriceCharting", pcAmt, pcSub.join("<br>"));
+
+    // PSA / Beckett graded activity (real eBay graded sales when returned).
+    [["psa", psaR, "PSA", gradeSource(state.grade) === "psa" ? state.grade : "PSA 10"],
+     ["beckett", bgsR, "Beckett", gradeSource(state.grade) === "beckett" ? state.grade : "BGS 9.5"]]
+    .forEach(function (cfg) {
+      var key = cfg[0], r = cfg[1], label = cfg[2], grade = cfg[3];
+      var d = r && r.status === "fulfilled" ? r.value : null;
+      var amt = null, sub = [];
+      if (d && d.sales && d.sales.length) {
+        amt = d.sales[0].price;
+        d.sales.forEach(function (s) {
+          state.activity.push({
+            source: key, date: s.date || null, price: s.price,
+            what: s.title || grade, type: "Sold", url: s.url || d.url,
+          });
+        });
+        var med = median(d.sales.map(function (s) { return s.price; }));
+        sub.push(d.sales.length + " " + grade + " sales in Activity below");
+        if (med != null) {
+          sub.push("Median " + money(med));
+          if (state.grade === grade) {
+            values.push({ label: label + " eBay sold median", value: med });
+          }
+        }
+      } else if (d && d.blocked) {
+        sub.push(grade + " sold prices blocked in-app — tap through in Activity.");
+        state.actNotes[key] = "eBay blocks cloud servers from reading " + grade +
+          " sold prices in-app — tap through for the real " + label + " sales and listings.";
+      } else {
+        sub.push("No " + grade + " sales came back.");
+        state.actNotes[key] = "No " + grade + " eBay sales came back.";
+      }
+      html += sourceRow(label + " (" + grade + ")", amt, sub.join("<br>"));
+    });
 
     $("sources").innerHTML = html;
     state.estimate = median(values.map(function (v) { return v.value; }));
     $("estimate").innerHTML = state.estimate != null
-      ? '<div class="estimate"><div><div class="muted small">Market estimate</div>' +
+      ? '<div class="estimate"><div><div class="muted small">Market estimate · ' +
+        esc(state.grade) + "</div>" +
         '<div class="muted small">Median of ' +
         esc(values.map(function (v) { return v.label; }).join(", ")) + "</div></div>" +
         '<div class="amt">' + money(state.estimate) + "</div></div>"
-      : '<div class="notice">No source returned a price, so no estimate — enter the real number yourself.</div>';
+      : '<div class="notice">No ' + esc(state.grade) +
+        ' price came back from any place, so no estimate — check Activity links and enter the real number yourself.</div>';
+    renderActivity();
   }
 
   // % offer presets depend on which side of the deal this card joins.

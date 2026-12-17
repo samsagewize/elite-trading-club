@@ -6,8 +6,8 @@ create table if not exists public.profiles (
   auth_id uuid unique,                -- fill later if/when Supabase Auth is adopted
   email text not null default '',
   display_name text not null default '',
-  ghost_variant text not null default 'classic'
-    check (ghost_variant in ('classic','gold','mint','violet','rose','cyan','shadow','pumpkin')),
+  ghost_variant text not null default 'original'
+    check (ghost_variant in ('original','classic','gold','mint','violet','rose','cyan','shadow','pumpkin')),
   points integer not null default 0 check (points >= 0),
   tier text not null default 'Bronze',
   created_at timestamptz not null default now(),

@@ -4,6 +4,9 @@
 (function () {
   "use strict";
   var VARIANTS = [
+    // Christian's original crowned ETC ghost — the default everywhere.
+    // Procedural variants below only appear if he explicitly picks one.
+    { id: "original", name: "Original ETC Ghost", img: "/img/ghost.png" },
     { id: "classic", name: "Classic Crown", body: "#f3f1ea", shade: "#d8d2c2", accent: "#d4a017", accessory: "crown", eyes: "happy" },
     { id: "gold", name: "Gold Rush", body: "#f6c945", shade: "#d4a017", accent: "#1a1200", accessory: "shades", eyes: "cool" },
     { id: "mint", name: "Minty", body: "#b8f1d4", shade: "#6fd3a3", accent: "#0e5c3a", accessory: "leaf", eyes: "happy" },
@@ -13,7 +16,7 @@
     { id: "shadow", name: "Shadow", body: "#3a3a46", shade: "#17171f", accent: "#d4a017", accessory: "crown", eyes: "glow" },
     { id: "pumpkin", name: "Pumpkin", body: "#ffcf9e", shade: "#f08c2e", accent: "#6b3403", accessory: "cap", eyes: "wink" }
   ];
-  var KEY = "etc_ghost_variant";
+  var KEY = "etc_ghost_variant_v2"; // v2: original ghost is default again
   function byId(id) { return VARIANTS.find(function (v) { return v.id === id; }) || VARIANTS[0]; }
   function current() { try { return byId(localStorage.getItem(KEY)); } catch (e) { return VARIANTS[0]; } }
 
@@ -35,6 +38,7 @@
     return '<circle cx="40" cy="44" r="3.4" fill="' + c + '"/><circle cx="60" cy="44" r="3.4" fill="' + c + '"/>';
   }
   function svg(v, label) {
+    if (v.img) return '<img src="' + v.img + '" alt="' + (label || v.name) + '">';
     return '<svg viewBox="0 0 100 104" role="img" aria-label="' + (label || v.name) + '" focusable="false">' +
       '<path d="M22 92 L22 48 Q22 20 50 20 Q78 20 78 48 L78 92 L68 82 L59 92 L50 82 L41 92 L32 82 Z" fill="' + v.body + '" stroke="' + v.shade + '" stroke-width="2.5" stroke-linejoin="round"/>' +
       '<ellipse cx="34" cy="56" rx="5" ry="3.2" fill="' + v.shade + '" opacity=".55"/><ellipse cx="66" cy="56" rx="5" ry="3.2" fill="' + v.shade + '" opacity=".55"/>' +
@@ -90,12 +94,20 @@
       document.querySelectorAll("[data-profile-label]").forEach(function (el) {
         el.textContent = user ? (user.name || "My profile") : "Create profile";
       });
-      if (user && user.ghostVariant && byId(user.ghostVariant).id === user.ghostVariant) {
+      var picked = null;
+      try { picked = localStorage.getItem(KEY); } catch (e) {}
+      if (picked && byId(picked).id === picked) {
+        // Explicit pick on this device wins and persists to the account.
+        if (user && user.ghostVariant !== picked) saveRemote();
+        paint();
+      } else if (user && user.ghostVariant && user.ghostVariant !== "classic" &&
+                 byId(user.ghostVariant).id === user.ghostVariant) {
+        // Account pick from another device. ("classic" is ignored: it was
+        // auto-saved as the old default, not an explicit pick.)
         try { localStorage.setItem(KEY, user.ghostVariant); } catch (e) {}
         paint();
-      } else if (user) {
-        saveRemote(); // push the ghost they picked at signup to the account
       }
+      // No explicit pick: original ETC ghost stays, nothing auto-saved.
     }).catch(function () {});
   }
 

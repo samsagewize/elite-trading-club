@@ -30,6 +30,7 @@ const supabase = require("./_supabase");
 const CONDITIONS = [
   "Near Mint", "Lightly Played", "Moderately Played",
   "Heavily Played", "Damaged", "Graded",
+  "PSA 10", "PSA 9", "PSA 8", "BGS 10", "BGS 9.5", "BGS 9",
 ];
 
 function round2(n) {
@@ -189,7 +190,7 @@ function readBody(req) {
 }
 function payload(data, extra) {
   return Object.assign({
-    ok: true, ghostVariant: data.ghostVariant || "classic",
+    ok: true, ghostVariant: data.ghostVariant || "original",
     items: data.items, transactions: data.transactions,
     binders: data.binders, wishlist: data.wishlist, summary: summarize(data),
   }, extra || {});
@@ -305,6 +306,8 @@ async function pricecharting(req, res) {
         console: p["console-name"] || "",
         ungraded: pennies(p["loose-price"]),
         graded: pennies(p["graded-price"]),
+        bgs10: pennies(p["bgs-10-price"]),
+        manualOnly: pennies(p["manual-only-price"]),
         salesVolume: p["sales-volume"] != null && Number.isFinite(Number(p["sales-volume"])) ? Number(p["sales-volume"]) : null,
       },
     }, 3600);

@@ -724,13 +724,13 @@ footer p {
 .profile-btn{flex:0 0 auto!important;max-width:none!important;gap:6px;padding:0 12px 0 6px!important;border:1px solid var(--line);background:rgba(212,160,23,.08);color:var(--text)!important;font-size:.82rem;white-space:nowrap}
 .profile-btn:active{transform:scale(.96)}
 .profile-ghost{width:26px;height:28px;display:inline-flex}
-.profile-ghost svg,.who-ghost svg,.float-ghosts svg,.ghost-option svg{width:100%;height:100%}
+.profile-ghost svg,.who-ghost svg,.float-ghosts svg,.ghost-option svg,.profile-ghost img,.who-ghost img,.ghost-option img{width:100%;height:100%;object-fit:contain}
 .who{display:flex;align-items:center;gap:12px}
 .who-ghost{width:52px;height:56px;flex:0 0 auto}
 .ghost-picker{border:0;margin:6px 0 14px;text-align:left}
 .ghost-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
 .ghost-option{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:76px;padding:8px 2px 6px;border-radius:14px;border:1px solid var(--line);background:#14141a;color:var(--muted);font:inherit;font-size:.66rem;font-weight:650;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .18s ease,border-color .18s ease,background .18s ease}
-.ghost-option svg{width:38px;height:40px}
+.ghost-option svg,.ghost-option img{width:38px;height:40px}
 .ghost-option:active{transform:scale(.94)}
 .ghost-option.selected{border-color:var(--gold);background:rgba(212,160,23,.12);color:var(--text);box-shadow:0 0 0 1px var(--gold),0 6px 18px rgba(212,160,23,.18)}
 .home-page{position:relative}
