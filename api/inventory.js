@@ -25,6 +25,7 @@ const crypto = require("crypto");
 const { send, fetchWithTimeout, cleanQuery } = require("./_lib");
 const auth = require("./_auth");
 const store = require("./_store");
+const supabase = require("./_supabase");
 
 const CONDITIONS = [
   "Near Mint", "Lightly Played", "Moderately Played",
@@ -188,7 +189,8 @@ function readBody(req) {
 }
 function payload(data, extra) {
   return Object.assign({
-    ok: true, items: data.items, transactions: data.transactions,
+    ok: true, ghostVariant: data.ghostVariant || "classic",
+    items: data.items, transactions: data.transactions,
     binders: data.binders, wishlist: data.wishlist, summary: summarize(data),
   }, extra || {});
 }
@@ -341,9 +343,21 @@ module.exports = async (req, res) => {
     if (req.method !== "POST") return send(res, 405, { error: "Use GET or POST" });
 
     const b = readBody(req);
-    const action = String(b.action || "");
+    const action = String(b.action || qAction || "");
     const now = new Date().toISOString();
 
+    if (action === "ghost") {
+      data.ghostVariant = supabase.cleanGhost(b.ghostVariant);
+      await saveData(user.id, data);
+      const sb = await supabase.upsertProfile({
+        id: user.id, email: user.email,
+        displayName: user.name || "", ghostVariant: data.ghostVariant,
+      });
+      return send(res, 200, {
+        ok: true, ghostVariant: data.ghostVariant,
+        supabase: sb.configured ? (sb.saved ? "saved" : "error") : "not-configured",
+      });
+    }
     if (action === "delete-item") {
       const before = data.items.length;
       data.items = data.items.filter((it) => it.id !== String(b.itemId || ""));

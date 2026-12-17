@@ -10,14 +10,16 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
-  <link rel="stylesheet" href="/styles.css?v=8">
+  <link rel="stylesheet" href="/styles.css?v=10">
 </head>
 <body>
   <nav class="tabs" aria-label="Main">
+    <a class="brand-ghost" href="/" aria-label="Elite Trading Club home"><img src="/img/ghost.png" width="34" height="44" alt=""></a>
     <a href="/">Home</a>
     <a href="/search">Search</a>
     <a href="/profile" aria-current="page">Rewards</a>
     <a href="/inventory">Inventory</a>
+    <a class="profile-btn" href="/profile" aria-current="page" aria-label="Your profile"><span class="profile-ghost" data-ghost-slot aria-hidden="true"></span><span data-profile-label>Create profile</span></a>
   </nav>
 
   <main class="page profile-page">
@@ -37,6 +39,7 @@
         <input id="regEmail" name="email" type="email" inputmode="email" autocomplete="email" required placeholder="you@example.com">
         <label class="flab" for="regPass">Password</label>
         <input id="regPass" name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters">
+        <fieldset class="ghost-picker"><legend class="flab">Pick your ghost</legend><div class="ghost-grid" id="ghostGrid" role="radiogroup" aria-label="Choose your ghost character"></div><p class="hint" id="ghostPickName"></p></fieldset>
         <button type="submit" class="ig-btn">Create profile</button>
       </form>
 
@@ -52,6 +55,7 @@
 
     <section id="dash" hidden>
       <div class="who">
+        <div class="who-ghost" data-ghost-slot aria-hidden="true"></div>
         <div>
           <p id="whoName" class="who-name"></p>
           <p id="whoEmail" class="who-email"></p>
@@ -144,5 +148,6 @@
   </footer>
 
   <script src="/profile.js?v=1" defer></script>
+  <script src="/ghosts.js?v=1" defer></script>
 </body>
 </html>

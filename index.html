@@ -25,7 +25,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/img/icon-192.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
-  <link rel="stylesheet" href="/styles.css?v=9">
+  <link rel="stylesheet" href="/styles.css?v=10">
 </head>
 <body>
   <nav class="tabs" aria-label="Main">
@@ -34,9 +34,11 @@
     <a href="/search">Search</a>
     <a href="/profile">Rewards</a>
     <a href="/inventory">Inventory</a>
+    <a class="profile-btn" href="/profile" aria-label="Create profile"><span class="profile-ghost" data-ghost-slot aria-hidden="true"></span><span data-profile-label>Create profile</span></a>
   </nav>
 
-  <main class="page">
+  <main class="page home-page">
+    <div class="float-ghosts" aria-hidden="true"><span data-float-ghost="mint"></span><span data-float-ghost="violet"></span><span data-float-ghost="rose"></span><span data-float-ghost="cyan"></span></div>
     <div class="mascot fade">
       <div class="aura" aria-hidden="true"></div>
       <span class="sparkle s1" aria-hidden="true"></span>
@@ -99,6 +101,7 @@
     <p>Educational community only. Nothing on this site is financial advice or a promise of results.</p>
   </footer>
   <script src="/subscribe.js?v=1" defer></script>
+  <script src="/ghosts.js?v=1" defer></script>
   <script>document.querySelector('.mascot')?.addEventListener('click',e=>{const m=e.currentTarget;m.classList.remove('boo');void m.offsetWidth;m.classList.add('boo')});</script>
 </body>
 </html>
