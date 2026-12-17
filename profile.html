@@ -15,8 +15,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Elite Trading Club">
   <link rel="stylesheet" href="/styles.css?v=10">
-  <link rel="stylesheet" href="/elite.css?v=11">
-  <link rel="stylesheet" href="/binder.css?v=3">
+  <link rel="stylesheet" href="/elite.css?v=12">
+  <link rel="stylesheet" href="/binder.css?v=4">
 <script>/* Kill stale service worker/caches (removed MODERN button kept reappearing) */
 (function(){try{
 if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister();});});}
@@ -70,9 +70,10 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
       <section class="binder-wrap" id="binderWrap" aria-label="My binder">
         <h2 class="block-title" style="margin:4px 0 0">My binder</h2>
         <div class="binder-totals" id="binderTotals" aria-label="Inventory totals"></div>
-        <div class="binder-cover">
-          <div class="binder-ghost"><img src="/img/ghost.png" alt=""></div>
-          <p class="binder-title">My Binder</p>
+        <div class="binder-cover" id="binderCover">
+          <button type="button" class="binder-edit-btn" id="binderEditBtn">✏️ Edit cover</button>
+          <div class="binder-ghost" id="binderGhost"><img src="/img/ghost.png" alt=""></div>
+          <p class="binder-title" id="binderTitle">My Binder</p>
           <p class="binder-sub" id="binderCount">Your cards live in here</p>
           <div class="slide-track" id="slideTrack">
             <div class="slide-fill" id="slideFill"></div>
@@ -147,8 +148,8 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
 
   <script src="/profile.js?v=4" defer></script>
   <script src="/ghosts.js?v=4" defer></script>
-  <script src="/elite.js?v=8" defer></script>
+  <script src="/elite.js?v=9" defer></script>
   <script src="/profile-extra.js?v=4" defer></script>
-  <script src="/binder.js?v=3" defer></script>
+  <script src="/binder.js?v=4" defer></script>
 </body>
 </html>

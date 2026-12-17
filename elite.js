@@ -157,25 +157,93 @@
   }).join("");
   document.body.appendChild(nav);
 
-  /* Home hero: swipeable ETC cards, carousel feel */
+  /* Home carousel: swipeable slides, each with its own little ghost.
+     Visible on browser home AND home-screen app (manifest start_url
+     is "/" so the app opens here). Big tap targets, dots + arrows,
+     auto-advance that pauses on touch/hover/focus. */
   if (path === "/" || path === "/index.html") {
     var main = document.querySelector("main.page");
     if (main) {
-      var hero = el("section", "elite-hero");
-      hero.setAttribute("aria-label", "Elite Trading Club");
+      var ghostSvg = function (id) {
+        try {
+          var G = window.ETC_GHOSTS;
+          var v = G.variants.find(function (x) { return x.id === id; }) || G.variants[0];
+          return '<span class="elite-ghost">' + G.svg(v) + "</span>";
+        } catch (e) { return '<span class="elite-ghost"><img src="/img/ghost.png" alt=""></span>'; }
+      };
       var cards = [
-        ["c1", "Scan a card", "Photo in. Prices &amp; activity out.", "Scan now", "/search"],
-        ["c2", "Your stash", "Inventory, binders and profit in one place.", "Open stash", "/inventory"],
-        ["c3", "Rewards", "Earn points for every card you log.", "See rewards", "/profile"],
-        ["c4", "Refer a trader", "Share your link, grow the club.", "Get my link", "/profile#refer"],
+        ["c1", "original", "Scan a card", "Take a photo. See the price and recent sales.", "Scan now", "/inventory"],
+        ["c2", "mint", "My binder", "Slide it open. Every card you own, in pockets.", "Open my binder", "/profile#binderWrap"],
+        ["c3", "cyan", "Show stash", "What you are bringing to the show, tracked.", "Open stash", "/inventory"],
+        ["c4", "gold", "Rewards", "Earn points for every card you log.", "See rewards", "/profile"],
+        ["c5", "violet", "Leaderboard", "Who has the most cards in the club?", "See ranks", "/profile#leaderboard"],
+        ["c6", "rose", "Refer a trader", "Share your link, grow the club.", "Get my link", "/profile#refer"],
       ];
-      hero.innerHTML = '<div class="elite-track">' + cards.map(function (c) {
-        return '<a class="elite-card ' + c[0] + '" href="' + c[4] + '">' +
-          '<img src="/img/ghost.png" alt="">' +
-          '<span class="big">' + c[1] + '</span><span class="sub">' + c[2] + "</span>" +
-          '<span class="cta">' + c[3] + "</span></a>";
-      }).join("") + "</div>";
+      var hero = el("section", "elite-hero");
+      hero.setAttribute("aria-label", "Elite Trading Club — swipe to explore");
+      hero.innerHTML =
+        '<div class="elite-track" id="eliteTrack">' + cards.map(function (c, i) {
+          return '<a class="elite-card ' + c[0] + '" href="' + c[5] + '" aria-label="' +
+            c[2] + " — " + c[4] + '">' + ghostSvg(c[1]) +
+            '<span class="big">' + c[2] + '</span><span class="sub">' + c[3] + "</span>" +
+            '<span class="cta">' + c[4] + " \u203a</span></a>";
+        }).join("") + "</div>" +
+        '<div class="elite-car-nav">' +
+          '<button type="button" class="elite-arrow" id="elitePrev" aria-label="Previous">\u2039</button>' +
+          '<div class="elite-dots" id="eliteDots" role="tablist" aria-label="Carousel slides">' +
+          cards.map(function (c, i) {
+            return '<button type="button" data-slide="' + i + '" aria-label="Go to ' + c[2] + '"' +
+              (i === 0 ? ' class="on" aria-current="true"' : "") + "></button>";
+          }).join("") + "</div>" +
+          '<button type="button" class="elite-arrow" id="eliteNext" aria-label="Next">\u203a</button>' +
+        "</div>" +
+        '<p class="elite-swipe">Swipe \u2194 tap a card to go there</p>';
       main.insertBefore(hero, main.firstChild);
+
+      var track = hero.querySelector("#eliteTrack");
+      var slides = Array.prototype.slice.call(track.children);
+      var dots = Array.prototype.slice.call(hero.querySelectorAll("#eliteDots button"));
+      var idx = 0, paused = false, timer = null;
+      var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      function goTo(i, smooth) {
+        idx = (i + slides.length) % slides.length;
+        var card = slides[idx];
+        track.scrollTo({ left: card.offsetLeft - (track.clientWidth - card.clientWidth) / 2,
+          behavior: smooth && !reduce ? "smooth" : "auto" });
+        dots.forEach(function (d, j) {
+          d.classList.toggle("on", j === idx);
+          if (j === idx) d.setAttribute("aria-current", "true"); else d.removeAttribute("aria-current");
+        });
+      }
+      function restart() {
+        clearInterval(timer);
+        if (reduce) return;
+        timer = setInterval(function () { if (!paused && !document.hidden) goTo(idx + 1, true); }, 4200);
+      }
+      var scrollT = null;
+      track.addEventListener("scroll", function () {
+        clearTimeout(scrollT);
+        scrollT = setTimeout(function () {
+          var mid = track.scrollLeft + track.clientWidth / 2, best = 0, bd = 1e9;
+          slides.forEach(function (c, i) {
+            var d = Math.abs(c.offsetLeft + c.clientWidth / 2 - mid);
+            if (d < bd) { bd = d; best = i; }
+          });
+          if (best !== idx) { idx = best; dots.forEach(function (d, j) { d.classList.toggle("on", j === idx); }); }
+        }, 90);
+      }, { passive: true });
+      ["pointerdown", "touchstart", "mouseenter", "focusin"].forEach(function (ev) {
+        hero.addEventListener(ev, function () { paused = true; }, { passive: true });
+      });
+      ["pointerup", "touchend", "mouseleave", "focusout"].forEach(function (ev) {
+        hero.addEventListener(ev, function () { paused = false; restart(); }, { passive: true });
+      });
+      hero.querySelector("#elitePrev").addEventListener("click", function () { goTo(idx - 1, true); restart(); });
+      hero.querySelector("#eliteNext").addEventListener("click", function () { goTo(idx + 1, true); restart(); });
+      dots.forEach(function (d) {
+        d.addEventListener("click", function () { goTo(Number(d.dataset.slide), true); restart(); });
+      });
+      restart();
     }
   }
 

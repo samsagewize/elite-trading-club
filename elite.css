@@ -79,6 +79,18 @@ body.elite .elite-hero{display:block;margin:4px -20px 18px}
 .elite-card.c2{background:linear-gradient(170deg,#12351c,#07130b 70%)}
 .elite-card.c3{background:linear-gradient(170deg,#2b1240,#12071f 70%)}
 .elite-card.c4{background:linear-gradient(170deg,#0d2b3d,#06121a 70%)}
+.elite-card.c5{background:linear-gradient(170deg,#33104d,#150722 70%)}
+.elite-card.c6{background:linear-gradient(170deg,#4d1030,#1d0714 70%)}
+.elite-ghost{display:block;width:118px;margin-bottom:auto;filter:drop-shadow(0 14px 24px rgba(0,0,0,.5));animation:eliteBob 2.6s ease-in-out infinite}
+.elite-ghost img,.elite-ghost svg{width:100%;height:auto;display:block}
+@keyframes eliteBob{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-9px) rotate(1.5deg)}}
+.elite-car-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:2px}
+.elite-arrow{width:52px;height:52px;border-radius:50%;border:1px solid rgba(200,255,61,.5);background:#14161c;color:#c8ff3d;font-size:1.6rem;font-weight:900;cursor:pointer}
+.elite-dots{display:flex;gap:9px}
+.elite-dots button{width:14px;height:14px;border-radius:999px;border:0;background:rgba(255,255,255,.28);cursor:pointer;padding:0;transition:all .2s}
+.elite-dots button.on{width:34px;background:#c8ff3d}
+.elite-swipe{text-align:center;color:#a7a7b3;font-weight:800;font-size:.82rem;margin:8px 0 0}
+@media (prefers-reduced-motion:reduce){.elite-ghost{animation:none}}
 
 /* Profile / rewards cards (all themes, elite-styled) */
 .profile-card{padding:18px;margin:14px 0;text-align:left}

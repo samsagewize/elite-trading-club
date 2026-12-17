@@ -3,7 +3,7 @@
   "short_name": "Elite Trading Club",
   "description": "Scan cards, check prices, track your inventory and stash at card shows.",
   "id": "/",
-  "start_url": "/inventory",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

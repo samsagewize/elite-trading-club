@@ -79,3 +79,19 @@
 .cb-form input{min-height:52px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:#0e1014;color:#fff;font:inherit;padding:0 12px}
 .binder-cover,.pocket{position:relative;transition:transform .18s ease;will-change:transform}
 @media (prefers-reduced-motion:reduce){.cb-card,.binder-cover,.pocket{transition:none}}
+/* Binder cover editing */
+.binder-edit-btn{position:absolute;top:12px;right:12px;z-index:3;min-height:46px;padding:0 16px;border-radius:999px;border:1px solid rgba(200,255,61,.6);background:rgba(10,12,14,.82);color:#c8ff3d;font:inherit;font-weight:900;cursor:pointer}
+.binder-cover.has-img{background-size:cover;background-position:center}
+.binder-cover.has-img::before{opacity:.35}
+.binder-cover .binder-ghost svg{width:100%;height:auto;display:block}
+.cover-preview{position:relative;border-radius:20px;overflow:hidden;min-height:210px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:20px;border:1px solid rgba(200,255,61,.4);background-size:cover;background-position:center;margin-bottom:6px}
+.cover-preview .cp-ghost{width:92px;filter:drop-shadow(0 10px 20px rgba(0,0,0,.6))}
+.cover-preview .cp-ghost img,.cover-preview .cp-ghost svg{width:100%;height:auto;display:block}
+.cover-preview .cp-name{font-size:1.35rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.8)}
+.bedit-chips button.swatch{width:48px;padding:0;border-width:3px}
+.bedit-chips button.swatch.sel{outline:3px solid #fff;outline-offset:2px}
+.cover-upload{display:block;width:100%;min-height:54px;line-height:54px;border-radius:999px;border:1px dashed rgba(200,255,61,.7);color:#c8ff3d;font-weight:900;cursor:pointer;margin-top:8px}
+.cb-wrap{position:relative}
+.cb-edit{position:absolute;top:8px;right:8px;z-index:2;min-height:42px;padding:0 13px;border-radius:999px;border:1px solid rgba(200,255,61,.6);background:rgba(10,12,14,.85);color:#c8ff3d;font:inherit;font-weight:900;cursor:pointer}
+.cb-card.has-img{background-size:cover;background-position:center}
+.cb-card .cb-ghost svg{width:44px;height:auto;display:block}

@@ -16,7 +16,9 @@
 //   POST { action:"delete-item", itemId }
 //   POST { action:"update-market", itemId, marketPrice }
 //   POST { action:"move-item", itemId, collection }
-//   POST { action:"binder-create", name }  -> custom binder (collection id)
+//   POST { action:"binder-create", name, color, style, ghost }
+//   POST { action:"binder-cover", binderId:"main"|<id>, name, color,
+//          style, pattern, ghost, coverImage } -> edit cover/background
 //   POST { action:"wishlist-add", card, targetPrice, note }
 //   POST { action:"wishlist-remove", wishId }
 //
@@ -212,7 +214,8 @@ function payload(data, extra) {
   return Object.assign({
     ok: true, ghostVariant: data.ghostVariant || "original",
     items: data.items, transactions: data.transactions,
-    binders: data.binders, wishlist: data.wishlist, summary: summarize(data),
+    binders: data.binders, mainCover: data.mainCover || null,
+    wishlist: data.wishlist, summary: summarize(data),
   }, extra || {});
 }
 
@@ -511,6 +514,34 @@ module.exports = async (req, res) => {
       await saveData(user.id, data);
       return send(res, 200, payload(data));
     }
+
+    if (action === "binder-cover") {
+      const COLORS = ["lime", "gold", "violet", "cyan", "rose", "mint", "black"];
+      const STYLES = ["classic", "holo", "matte", "retro"];
+      const PATTERNS = ["none", "stars", "dots", "stripes", "grid", "waves"];
+      const GHOSTS = ["original", "classic", "gold", "mint", "violet", "rose", "cyan", "shadow", "pumpkin", "crown", "shades", "star"];
+      let img = typeof b.coverImage === "string" ? b.coverImage : "";
+      if (img && !(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(img) && img.length <= 480000)) {
+        return send(res, 400, { error: "That cover image is too big. Pick a smaller photo." });
+      }
+      const cover = {
+        name: str(b.name, 40),
+        color: COLORS.includes(b.color) ? b.color : "lime",
+        style: STYLES.includes(b.style) ? b.style : "classic",
+        pattern: PATTERNS.includes(b.pattern) ? b.pattern : "none",
+        ghost: GHOSTS.includes(b.ghost) ? b.ghost : "original",
+        coverImage: img,
+      };
+      if (String(b.binderId || "main") === "main") {
+        data.mainCover = cover;
+      } else {
+        const binder = data.binders.find((x) => x.id === String(b.binderId));
+        if (!binder) return send(res, 404, { error: "That binder is gone." });
+        Object.assign(binder, cover, { name: cover.name || binder.name });
+      }
+      await saveData(user.id, data);
+      return send(res, 200, payload(data, { cover }));
+    }
     if (action === "binder-create") {
       const name = str(b.name, 40);
       if (!name) return send(res, 400, { error: "Name the binder first." });
@@ -522,7 +553,9 @@ module.exports = async (req, res) => {
       const binder = existing || { id: newId(), name, createdAt: now,
         color: COLORS.includes(b.color) ? b.color : "lime",
         style: STYLES.includes(b.style) ? b.style : "classic",
-        ghost: str(b.ghost, 24) || "original" };
+        ghost: str(b.ghost, 24) || "original",
+        pattern: ["none","stars","dots","stripes","grid","waves"].includes(b.pattern) ? b.pattern : "none",
+        coverImage: (typeof b.coverImage === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(b.coverImage) && b.coverImage.length <= 480000) ? b.coverImage : "" };
       if (!existing) data.binders.push(binder);
       await saveData(user.id, data);
       return send(res, 200, payload(data, { binder }));

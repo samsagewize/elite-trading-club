@@ -5,7 +5,7 @@
   var wrap = document.getElementById("binderWrap");
   if (!wrap) return;
   var PER_PAGE = 9;
-  var state = { tab: "inventory", page: 0, items: [], txns: [], binders: [], summary: {}, loaded: false };
+  var state = { tab: "inventory", page: 0, items: [], txns: [], binders: [], summary: {}, mainCover: null, loaded: false };
 
   function esc(v) {
     return String(v == null ? "" : v)
@@ -286,12 +286,152 @@
       if (!r.ok) return;
       state.items = d.items || [];
       state.txns = d.transactions || [];
-      state.binders = d.binders || [];
+      state.binders = d.binders || []; state.mainCover = d.mainCover || null; applyMainCover();
       state.summary = d.summary || {};
       state.loaded = true;
       renderTotals(); renderTabs(); renderPage(false); renderBinderList();
     } catch (e) {}
   }
+
+
+  /* ---- Binder cover / background editing (main + custom binders) ---- */
+  var COVER_COLORS = [["lime","#c8ff3d"],["gold","#d4a017"],["violet","#8b5cf6"],
+    ["cyan","#3bb8f0"],["rose","#f472b6"],["mint","#6ee7b7"],["black","#23262e"]];
+  var COVER_STYLES = ["classic","holo","matte","retro"];
+  var COVER_PATTERNS = [["none","None"],["stars","✦ Stars"],["dots","•• Dots"],
+    ["stripes","/// Stripes"],["grid","▦ Grid"],["waves","〰 Waves"]];
+  var COVER_GHOSTS = ["original","gold","mint","violet","rose","cyan","shadow","pumpkin"];
+  function colorHex(id){ var c=COVER_COLORS.find(function(x){return x[0]===id;}); return c?c[1]:"#c8ff3d"; }
+  function patternCss(pattern, hex){
+    switch(pattern){
+      case "stars": return "radial-gradient(circle at 18% 24%, "+hex+"55 0 3px, transparent 4px),radial-gradient(circle at 78% 16%, #ffffff44 0 2px, transparent 3px),radial-gradient(circle at 62% 72%, "+hex+"44 0 3px, transparent 4px),radial-gradient(circle at 28% 82%, #ffffff33 0 2px, transparent 3px)";
+      case "dots": return "radial-gradient(circle, "+hex+"40 2.5px, transparent 3.5px)";
+      case "stripes": return "repeating-linear-gradient(45deg, "+hex+"26 0 14px, transparent 14px 30px)";
+      case "grid": return "repeating-linear-gradient(0deg, "+hex+"30 0 2px, transparent 2px 34px),repeating-linear-gradient(90deg, "+hex+"30 0 2px, transparent 2px 34px)";
+      case "waves": return "repeating-radial-gradient(circle at 50% 120%, transparent 0 42px, "+hex+"33 43px 46px)";
+      default: return "";
+    }
+  }
+  function coverBackground(cover){
+    var hex = colorHex(cover.color);
+    var layers = [];
+    if (cover.coverImage) layers.push("linear-gradient(rgba(5,6,8,.38),rgba(5,6,8,.62))");
+    var pat = patternCss(cover.pattern, hex);
+    if (pat) layers.push(pat);
+    if (cover.style === "holo") layers.push("linear-gradient(135deg, "+hex+"55, #8b5cf655 38%, #3bb8f055 68%, #f472b655)");
+    else if (cover.style === "retro") layers.push("repeating-linear-gradient(0deg, rgba(255,255,255,.07) 0 3px, transparent 3px 7px)");
+    if (cover.coverImage) layers.push('url("'+cover.coverImage+'")');
+    layers.push("radial-gradient(120% 90% at 50% 0%, "+hex+"33 0%, #0b0d10 68%)");
+    return layers.join(",");
+  }
+  function ghostHtml(id){
+    try {
+      var G = window.ETC_GHOSTS;
+      var v = G.variants.find(function(x){return x.id===id;}) || G.variants[0];
+      return G.svg(v);
+    } catch(e){ return '<img src="/img/ghost.png" alt="">'; }
+  }
+  function defaultCover(name){ return { name:name||"My Binder", color:"lime", style:"classic",
+    pattern:"none", ghost:"original", coverImage:"" }; }
+  function applyMainCover(){
+    var cover = Object.assign(defaultCover(), state.mainCover || {});
+    var el = $("binderCover"); if (!el) return;
+    el.style.background = coverBackground(cover);
+    el.style.backgroundSize = cover.pattern==="dots" ? "26px 26px, cover" : "cover";
+    el.classList.toggle("has-img", !!cover.coverImage);
+    el.style.borderColor = colorHex(cover.color);
+    $("binderTitle").textContent = cover.name || "My Binder";
+    $("binderGhost").innerHTML = ghostHtml(cover.ghost);
+  }
+  function openCoverEditor(binderId){
+    var isMain = binderId === "main";
+    var binder = isMain ? null : state.binders.find(function(b){return b.id===binderId;});
+    var cover = Object.assign(defaultCover(isMain ? "My Binder" : (binder && binder.name)),
+      isMain ? (state.mainCover || {}) : (binder || {}));
+    var sheet = document.createElement("div");
+    sheet.className = "binder-sheet"; sheet.setAttribute("role","dialog");
+    sheet.setAttribute("aria-label","Edit binder cover");
+    function chips(attr, options, current, swatch){
+      return '<div class="bedit-chips" data-group="'+attr+'">' + options.map(function(o){
+        var val = Array.isArray(o)?o[0]:o, label = Array.isArray(o)?o[1]:o;
+        return '<button type="button" data-val="'+esc(val)+'"'+(val===current?' class="sel'+(swatch?" swatch":"")+'"':(swatch?' class="swatch"':""))+
+          (swatch?' style="background:'+colorHex(val)+'" aria-label="'+esc(val)+'"':"")+">"+(swatch?"":esc(label))+"</button>";
+      }).join("") + "</div>";
+    }
+    sheet.innerHTML = '<div class="card"><h3>✏️ Edit binder cover</h3>' +
+      '<p class="meta">Make it yours — background, front cover, ghost, name.</p>' +
+      '<div class="cover-preview" id="cpPreview"><span class="cp-ghost" id="cpGhost"></span>' +
+      '<span class="cp-name" id="cpName"></span></div>' +
+      '<p class="bedit-label">Binder name</p>' +
+      '<div class="bedit-grid" style="grid-template-columns:1fr"><label><input id="cpNameInput" maxlength="40" value="'+esc(cover.name||"")+'"></label></div>' +
+      '<p class="bedit-label">Background color</p>' + chips("color", COVER_COLORS.map(function(c){return c[0];}), cover.color, true) +
+      '<p class="bedit-label">Pattern</p>' + chips("pattern", COVER_PATTERNS, cover.pattern) +
+      '<p class="bedit-label">Style</p>' + chips("style", COVER_STYLES, cover.style) +
+      '<p class="bedit-label">Ghost on the front</p>' + chips("ghost", COVER_GHOSTS, cover.ghost) +
+      '<label class="cover-upload">📷 Upload a cover photo<input type="file" id="cpFile" accept="image/*" hidden></label>' +
+      (cover.coverImage ? '<button type="button" class="alt" id="cpRemoveImg" style="margin-top:8px">Remove cover photo</button>' : "") +
+      '<p class="bedit-msg" role="status" aria-live="polite"></p>' +
+      '<button type="button" class="go" id="cpSave">Save cover</button>' +
+      '<button type="button" class="alt" id="cpCancel">Cancel</button></div>';
+    document.body.appendChild(sheet);
+    function preview(){
+      var pv = sheet.querySelector("#cpPreview");
+      pv.style.background = coverBackground(cover);
+      pv.style.backgroundSize = cover.pattern==="dots" ? "26px 26px, cover" : "cover";
+      pv.style.borderColor = colorHex(cover.color);
+      sheet.querySelector("#cpGhost").innerHTML = ghostHtml(cover.ghost);
+      sheet.querySelector("#cpName").textContent = cover.name || "My Binder";
+    }
+    preview();
+    sheet.querySelector("#cpNameInput").addEventListener("input", function(ev){
+      cover.name = ev.target.value; preview();
+    });
+    Array.prototype.forEach.call(sheet.querySelectorAll("[data-group]"), function(group){
+      var attr = group.dataset.group;
+      Array.prototype.forEach.call(group.querySelectorAll("button"), function(btn){
+        btn.addEventListener("click", function(){
+          cover[attr] = btn.dataset.val;
+          Array.prototype.forEach.call(group.querySelectorAll("button"), function(x){
+            x.classList.toggle("sel", x===btn);
+          });
+          preview();
+        });
+      });
+    });
+    var fileInput = sheet.querySelector("#cpFile");
+    fileInput.addEventListener("change", function(){
+      var f = fileInput.files && fileInput.files[0]; if (!f) return;
+      var img = new Image();
+      img.onload = function(){
+        var scale = Math.min(1, 800 / Math.max(img.width, img.height));
+        var cv = document.createElement("canvas");
+        cv.width = Math.round(img.width*scale); cv.height = Math.round(img.height*scale);
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+        cover.coverImage = cv.toDataURL("image/jpeg", 0.82);
+        URL.revokeObjectURL(img.src); preview();
+      };
+      img.src = URL.createObjectURL(f);
+    });
+    var rm = sheet.querySelector("#cpRemoveImg");
+    if (rm) rm.addEventListener("click", function(){ cover.coverImage=""; rm.remove(); preview(); });
+    function close(){ sheet.remove(); }
+    sheet.addEventListener("click", function(ev){ if (ev.target===sheet) close(); });
+    sheet.querySelector("#cpCancel").addEventListener("click", close);
+    sheet.querySelector("#cpSave").addEventListener("click", async function(){
+      var btn = sheet.querySelector("#cpSave"), msg = sheet.querySelector(".bedit-msg");
+      btn.disabled = true; btn.textContent = "Saving\u2026"; msg.textContent = "";
+      try {
+        var r = await fetch("/api/inventory", { method:"POST",
+          headers:{ "Content-Type":"application/json" },
+          body: JSON.stringify(Object.assign({ action:"binder-cover", binderId:binderId }, cover)) });
+        var d = await r.json().catch(function(){ return {}; });
+        if (!r.ok) throw new Error(d.error || "Could not save the cover.");
+        close(); await load();
+      } catch(err){ msg.textContent = err.message; btn.disabled=false; btn.textContent="Save cover"; }
+    });
+  }
+  var editBtn = $("binderEditBtn");
+  if (editBtn) editBtn.addEventListener("click", function(){ openCoverEditor("main"); });
 
   /* Slide to open */
   var track = $("slideTrack"), knob = $("slideKnob"), fill = $("slideFill");
@@ -423,16 +563,25 @@
       var n = state.items.filter(function (i) { return i.collection === b.id; })
         .reduce(function (s, i) { return s + (i.quantity || 0); }, 0);
       var col = (COLORS.find(function (c) { return c[0] === b.color; }) || COLORS[0])[1];
-      return '<button type="button" class="cb-card tilt" data-binder="' + esc(b.id) +
-        '" style="--cb:' + col + '"><span class="cb-ghost">👻</span><b>' + esc(b.name) +
+      var bcov = Object.assign(defaultCover(b.name), b);
+      return '<div class="cb-wrap"><button type="button" class="cb-card tilt' +
+        (bcov.coverImage ? " has-img" : "") + '" data-binder="' + esc(b.id) +
+        '" style="--cb:' + col + ';background:' + coverBackground(bcov) +
+        '"><span class="cb-ghost">' + ghostHtml(bcov.ghost) + "</span><b>" + esc(b.name) +
         "</b><span>" + n + (n === 1 ? " card" : " cards") + " · " + esc(b.style || "classic") +
-        "</span></button>";
+        '</span></button><button type="button" class="cb-edit" data-edit-binder="' +
+        esc(b.id) + '">✏️ Edit</button></div>';
     }).join("");
     Array.prototype.forEach.call(box.querySelectorAll("[data-binder]"), function (el) {
       el.addEventListener("click", function () {
         state.tab = el.dataset.binder; state.page = 0;
         wrap.classList.add("open"); renderTabs(); renderPage(true);
         wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-edit-binder]"), function (el) {
+      el.addEventListener("click", function (ev) {
+        ev.stopPropagation(); openCoverEditor(el.dataset.editBinder);
       });
     });
     bindTilt(box);
