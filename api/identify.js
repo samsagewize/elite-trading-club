@@ -25,7 +25,7 @@ Only report text you can read or are confident about; never guess a number. If n
 
 const MODELS = (process.env.GEMINI_MODEL
   ? [process.env.GEMINI_MODEL]
-  : ["gemini-2.5-flash-lite", "gemini-2.5-flash"]);
+  : ["gemini-3.5-flash-lite", "gemini-3.5-flash"]);
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") return send(res, 405, { error: "Use POST" });
