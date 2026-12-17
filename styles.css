@@ -759,29 +759,33 @@ footer p {
 @keyframes title-shine{0%,100%{background-position:110% 0}50%{background-position:-10% 0}}
 @media (prefers-reduced-motion:reduce){.features li.reveal{opacity:1;transform:none}.float-ghosts{display:none}}
 
-/* ---------- Ghost walk-in intro (homepage, ~2s, tap to skip) ---------- */
+/* ---------- Ghost walk-in intro: like the Instagram video ----------
+   Pure black, ghost walks in from left, looks at you, sits, then the
+   name appears. Homepage only, ~2.6s, tap to skip, once per session. */
 body.etc-intro-lock{overflow:hidden}
 .etc-intro{position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .4s ease}
 .etc-intro.out{opacity:0;pointer-events:none}
-.etc-intro-ghost{width:min(210px,52vw);will-change:transform}
-.etc-intro-ghost img{width:100%;filter:drop-shadow(0 14px 28px rgba(212,160,23,.22))}
-.etc-intro-name{margin-top:14px;font-size:.8rem;font-weight:700;letter-spacing:.34em;text-transform:uppercase;color:var(--text);opacity:0}
-.etc-intro-skip{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);opacity:.75}
+.etc-intro-ghost{width:min(230px,56vw);will-change:transform}
+.etc-intro-ghost img{width:100%;display:block}
+.etc-intro-name{margin-top:18px;font-size:clamp(1rem,4.6vw,1.35rem);font-weight:600;letter-spacing:.08em;color:#fff;opacity:0;text-align:center;padding:0 16px}
+.etc-intro-skip{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.45)}
+.etc-intro-sound{position:absolute;top:max(16px,env(safe-area-inset-top));right:16px;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.6);color:#fff;font-size:1rem;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
 @media (prefers-reduced-motion:no-preference){
- .etc-intro-ghost{animation:etc-walk-in 2.1s cubic-bezier(.3,.7,.3,1) both}
- .etc-intro-name{animation:etc-name-in .6s ease 1.25s both}
+ .etc-intro-ghost{animation:etc-walk-in 2.6s cubic-bezier(.3,.7,.3,1) both}
+ .etc-intro-name{animation:etc-name-in .7s ease 1.95s both}
 }
 @keyframes etc-walk-in{
- 0%{transform:translateX(-62vw) translateY(0) rotate(-5deg)}
- 12%{transform:translateX(-46vw) translateY(-14px) rotate(4deg)}
- 24%{transform:translateX(-32vw) translateY(0) rotate(-4deg)}
- 36%{transform:translateX(-18vw) translateY(-14px) rotate(4deg)}
- 48%{transform:translateX(-6vw) translateY(0) rotate(-2deg)}
- 58%{transform:translateX(0) translateY(-6px) rotate(0) scale(1.04)} /* stops, looks at you */
- 70%{transform:translateX(0) translateY(-2px) scale(1.07)} /* little lean-in */
- 82%{transform:translateX(0) translateY(8px) scale(1.03,.94)} /* sits / settles */
- 92%{transform:translateX(0) translateY(4px) scale(.99,1.02)}
- 100%{transform:translateX(0) translateY(5px) scale(1)}
+ 0%{transform:translateX(-68vw) translateY(0) rotate(-5deg)}
+ 9%{transform:translateX(-52vw) translateY(-16px) rotate(4deg)}
+ 18%{transform:translateX(-38vw) translateY(0) rotate(-4deg)}
+ 27%{transform:translateX(-26vw) translateY(-16px) rotate(4deg)}
+ 36%{transform:translateX(-15vw) translateY(0) rotate(-3deg)}
+ 45%{transform:translateX(-6vw) translateY(-12px) rotate(2deg)}
+ 54%{transform:translateX(0) translateY(0) rotate(0) scale(1.02)} /* stops center */
+ 64%{transform:translateX(0) translateY(-4px) scale(1.08)} /* leans in, looks at you */
+ 74%{transform:translateX(0) translateY(10px) scale(1.04,.93)} /* sits down */
+ 84%{transform:translateX(0) translateY(5px) scale(.99,1.02)}
+ 100%{transform:translateX(0) translateY(6px) scale(1)} /* settled pose */
 }
-@keyframes etc-name-in{from{opacity:0;transform:translateY(8px);letter-spacing:.5em}to{opacity:1;transform:none;letter-spacing:.34em}}
+@keyframes etc-name-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.etc-intro{display:none}}

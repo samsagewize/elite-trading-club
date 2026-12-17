@@ -112,22 +112,73 @@
     if (!document.querySelector(".home-page")) return; // homepage only
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     try { if (sessionStorage.getItem("etc_intro_seen")) return; sessionStorage.setItem("etc_intro_seen", "1"); } catch (e) {}
+    var muted = false;
+    try { muted = localStorage.getItem("etc_intro_muted") === "1"; } catch (e) {}
     var el = document.createElement("div");
     el.className = "etc-intro";
     el.setAttribute("role", "presentation");
     el.innerHTML = '<div class="etc-intro-ghost"><img src="/img/ghost.png" alt=""></div>' +
-      '<p class="etc-intro-name">Elite Trading Club</p><p class="etc-intro-skip">tap to skip</p>';
+      '<p class="etc-intro-name">Elite Trading Club</p>' +
+      '<button type="button" class="etc-intro-sound" aria-label="Toggle intro sound">' + (muted ? "\u{1F507}" : "\u{1F50A}") + '</button>' +
+      '<p class="etc-intro-skip">tap to skip</p>';
     document.body.appendChild(el);
     document.body.classList.add("etc-intro-lock");
-    var done = false;
+    var done = false, timers = [], ctx = null, startedAt = Date.now();
+    // Game Boy-style pixel blips: square-wave steps while he walks,
+    // a little two-note chime when he sits and the name lands.
+    var notes = [
+      [180, 392], [414, 440], [648, 392], [882, 440], [1116, 494], [1404, 587], // steps
+      [1924, 784], [2054, 1047] // sit + name chime
+    ];
+    function blip(freq, when, dur) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "square"; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.exponentialRampToValueAtTime(0.045, when + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(when); o.stop(when + dur + 0.02);
+    }
+    function playRemaining() {
+      if (muted || done || !ctx || ctx.state !== "running") return;
+      var elapsed = Date.now() - startedAt;
+      notes.forEach(function (n) {
+        if (n[0] > elapsed) blip(n[1], ctx.currentTime + (n[0] - elapsed) / 1000, n[0] > 1800 ? 0.22 : 0.09);
+      });
+    }
+    function armAudio() {
+      if (muted) return;
+      try {
+        ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === "suspended") ctx.resume().then(playRemaining).catch(function () {});
+        else playRemaining();
+      } catch (e) {}
+    }
+    armAudio(); // plays if the browser allows; otherwise first tap/key unlocks it
+    function unlock() { armAudio(); }
+    document.addEventListener("pointerdown", unlock);
+    document.addEventListener("keydown", unlock);
+    var soundBtn = el.querySelector(".etc-intro-sound");
+    soundBtn.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      muted = !muted;
+      try { localStorage.setItem("etc_intro_muted", muted ? "1" : "0"); } catch (e) {}
+      soundBtn.textContent = muted ? "\u{1F507}" : "\u{1F50A}";
+      if (!muted) armAudio();
+      if (muted && ctx) ctx.suspend().catch(function () {});
+    });
     function finish() {
       if (done) return; done = true;
+      timers.forEach(clearTimeout);
+      document.removeEventListener("pointerdown", unlock);
+      document.removeEventListener("keydown", unlock);
+      if (ctx) ctx.close().catch(function () {});
       el.classList.add("out");
       document.body.classList.remove("etc-intro-lock");
       setTimeout(function () { el.remove(); }, 420);
     }
     el.addEventListener("click", finish);
-    setTimeout(finish, 2150);
+    timers.push(setTimeout(finish, 2750));
   }
 
   document.addEventListener("DOMContentLoaded", function () {
