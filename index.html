@@ -51,25 +51,10 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
 </script>
 </head>
 <body>
-  <nav class="tabs" aria-label="Main">
-    <a class="brand-ghost" href="/" aria-label="Elite Trading Club home"><img src="/img/ghost.png" width="34" height="44" alt=""></a>
-    <a href="/" aria-current="page">Home</a>
-    <a href="/search">Search</a>
-    <a href="/profile">Rewards</a>
-    <a href="/inventory">Inventory</a>
-    <a class="profile-btn" href="/profile" aria-label="Create profile"><span class="profile-ghost" data-ghost-slot aria-hidden="true"></span><span data-profile-label>Create profile</span></a>
-  </nav>
 
   <main class="page home-page">
-    <div class="float-ghosts" aria-hidden="true"><span data-float-ghost="mint"></span><span data-float-ghost="violet"></span><span data-float-ghost="rose"></span><span data-float-ghost="cyan"></span></div>
     <div class="mascot fade">
       <div class="aura" aria-hidden="true"></div>
-      <span class="sparkle s1" aria-hidden="true"></span>
-      <span class="sparkle s2" aria-hidden="true"></span>
-      <span class="sparkle s3" aria-hidden="true"></span>
-      <span class="sparkle s4" aria-hidden="true"></span>
-      <span class="sparkle s5" aria-hidden="true"></span>
-      <span class="sparkle s6" aria-hidden="true"></span>
       <picture class="logo">
         <source type="image/webp" srcset="/img/ghost.webp">
         <img src="/img/ghost.png" width="298" height="400" alt="Elite Trading Club logo: a crowned white ghost in an ETC hoodie">
@@ -78,70 +63,24 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
     </div>
 
     <h1 class="fade">Welcome to Elite Trading Club</h1>
-    <p class="tagline fade">Scan a card. Know what it's worth. Keep every card you own in your binder.</p>
+    <p class="tagline fade">Scan. Price. Binder.</p>
     <section class="welcome-cta fade" aria-label="Start here">
       <h2>Do you have a card?</h2>
-      <p>Tap here, make your profile, and add it to your inventory — just take a photo. No typing card names or numbers.</p>
       <a class="welcome-btn" href="/inventory">📷 Tap here — scan my card</a>
-      <a class="welcome-alt" href="/profile">Make my profile first</a>
-    </section>
-    <ol class="welcome-steps fade" aria-label="How it works">
-      <li><b>1 · Take a photo</b><span>One card, or lay out up to 10 and scan them all at once.</span></li>
-      <li><b>2 · See the price</b><span>We recognize the card and show the market, recent sales, and PSA 10 eBay sold prices.</span></li>
-      <li><b>3 · Bought or sold?</b><span>Tap a button, type what you paid, set your selling price.</span></li>
-      <li><b>4 · It's in your binder</b><span>Track your inventory and show stash, watch profit and markdown, earn points for every card.</span></li>
-    </ol>
-    <section class="welcome-binder fade" aria-label="Your binder">
-      <h2>Your cards live in your binder 👻</h2>
-      <p>Slide it open like a video game. Tap any card to change its condition — Raw, Near Mint, PSA graded — and set the exact price you want to sell it for.</p>
-      <a class="welcome-alt" href="/profile">Open my binder ›</a>
     </section>
 
-    <div class="subscribe fade">
-      <button type="button" id="subOpen" class="ig-btn" aria-expanded="false" aria-controls="subForm">Subscribe</button>
-      <form id="subForm" class="sub-form" hidden novalidate>
-        <label for="subEmail" class="sr-only">Email</label>
-        <div class="field">
-          <input id="subEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required>
-          <button type="submit" class="go-btn" id="subGo">Join</button>
-        </div>
-        <p class="hint center">Get club updates from Elite Trading Club. Unsubscribe anytime.</p>
-        <p id="subMsg" class="sub-msg" role="status" aria-live="polite"></p>
-      </form>
-    </div>
-
-    <a class="ig-btn ig-outline fade" href="https://www.instagram.com/elitetrading.club/" target="_blank" rel="noopener noreferrer">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-        <rect x="3.5" y="3.5" width="17" height="17" rx="5"/>
-        <circle cx="12" cy="12" r="4"/>
-        <circle cx="17.4" cy="6.6" r="0.85" fill="currentColor" stroke="none"/>
-      </svg>
-      <span>Follow @elitetrading.club on Instagram</span>
-    </a>
-
-    <div class="ticker" aria-hidden="true"><div class="ticker-track"><span>Community <b>✦</b></span><span>Signals <b>✦</b></span><span>Education <b>✦</b></span><span>Scan a card <b>✦</b></span><span>Elite Trading Club <b>✦</b></span><span>Community <b>✦</b></span><span>Signals <b>✦</b></span><span>Education <b>✦</b></span><span>Scan a card <b>✦</b></span><span>Elite Trading Club <b>✦</b></span></div></div>
-    <ul class="features">
-      <li class="fade"><h2>For vendors at shows</h2><p>Know exactly what you brought, what you paid, and what to sell it for — updated card by card, all day.</p></li>
-      <li class="fade"><h2>Earn points</h2><p>+10 for every card you log, +5 with a photo, +50 for your first card. Climb from Bronze to Silver to Gold.</p></li>
-      <li class="fade"><h2>Leaderboard</h2><p>Who has the most cards in the club? Add yours and take your spot.</p></li>
-    </ul>
     <section class="reward-card" aria-label="Leaderboard" style="max-width:640px;margin:18px auto;text-align:left">
       <h2>🏆 Leaderboard</h2>
-      <p class="hint">Most cards in the club. Hidden cards never count.</p>
       <div id="leaderRowsHome"><p class="hint">Loading…</p></div>
-      <p class="hint"><a href="/profile#leaderboard">See your rank on your profile ›</a></p>
     </section>
   </main>
 
   <footer class="fade">
     <a href="https://www.instagram.com/elitetrading.club/" target="_blank" rel="noopener noreferrer">Instagram @elitetrading.club</a>
-    <p>Educational community only. Nothing on this site is financial advice or a promise of results.</p>
   </footer>
-  <script src="/subscribe.js?v=1" defer></script>
   <script src="/ghosts.js?v=4" defer></script>
   <script>document.querySelector('.mascot')?.addEventListener('click',e=>{const m=e.currentTarget;m.classList.remove('boo');void m.offsetWidth;m.classList.add('boo')});</script>
   <script src="/elite.js?v=9" defer></script>
   <script src="/leaderboard.js?v=1" defer></script>
-  <script src="/vibe3d.js?v=1" defer></script>
 </body>
 </html>

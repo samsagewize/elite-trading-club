@@ -37,18 +37,9 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
 </script>
 </head>
 <body>
-  <nav class="tabs" aria-label="Main">
-    <a class="brand-ghost" href="/" aria-label="Elite Trading Club home"><img src="/img/ghost.png" width="34" height="44" alt=""></a>
-    <a href="/">Home</a>
-    <a href="/search">Search</a>
-    <a href="/profile" aria-current="page">Rewards</a>
-    <a href="/inventory">Inventory</a>
-    <a class="profile-btn" href="/profile" aria-current="page" aria-label="Your profile"><span class="profile-ghost" data-ghost-slot aria-hidden="true"></span><span data-profile-label>Create profile</span></a>
-  </nav>
 
   <main class="page profile-page">
-    <h1 class="fade search-title">Profile &amp; Rewards</h1>
-    <p class="tagline fade">Create your profile to add to your inventory. Pick your ghost, create your profile, then hit Add inventory and scan your cards in.</p>
+    <h1 class="fade search-title">Profile</h1>
 
     <section id="authPanel" class="auth-panel fade">
       <div class="game-toggle auth-tabs" role="tablist" aria-label="Account">
@@ -107,15 +98,7 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
         </div>
       </section>
 
-      <div class="who">
-        <div class="who-ghost" data-ghost-slot aria-hidden="true"></div>
-        <div>
-          <p id="whoName" class="who-name"></p>
-          <p id="whoEmail" class="who-email"></p>
-          <p id="whoSub" class="who-sub" hidden>Linked to your club email</p>
-        </div>
-        <button type="button" id="logoutBtn" class="text-btn">Log out</button>
-      </div>
+      <p style="text-align:right;margin:0"><button type="button" id="logoutBtn" class="text-btn">Log out</button></p>
 
       <div class="tier-card" id="tierCard">
         <div class="tier-top">
@@ -130,6 +113,7 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
         <p id="tierNext" class="hint">100 points to Silver</p>
       </div>
 
+      <details class="more-sec"><summary>How points work</summary>
       <ul class="rules">
         <li>+10 points for each card you scan or add to your inventory</li>
         <li>+5 bonus when you add a photo or an order / receipt reference</li>
@@ -138,27 +122,17 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
         <li>Points stay pending until the club verifies the entry. Only verified points count toward your tier.</li>
         <li>Bronze 0 · Silver 100 · Gold 250. Rewards and perks are redeemable for store perks; ask the club for details.</li>
       </ul>
+      </details>
 
-      <section class="block">
-        <h2 class="block-title">Log a card</h2>
-        <p class="hint">Just take a picture — we recognize it, you tap the exact card, say if you bought or sold it and for how much. Market and markdown calculate themselves.</p>
-        <a class="ig-btn" href="/inventory" style="display:block;text-align:center;text-decoration:none">📷 Scan a card</a>
-        <p class="hint" style="text-align:center;margin-top:8px">No photo? <a href="/inventory">Search by name instead</a></p>
-      </section>
-
-      <section class="block">
-        <h2 class="block-title">Your cards</h2>
-        <div id="history" class="history"></div>
-      </section>
+      <details class="more-sec"><summary>Bought / Sold history</summary><div id="history" class="history"></div></details>
     </section>
   </main>
 
   <footer>
     <a href="https://www.instagram.com/elitetrading.club/" target="_blank" rel="noopener noreferrer">Instagram @elitetrading.club</a>
-    <p>Educational community only. Nothing on this site is financial advice or a promise of results.</p>
   </footer>
 
-  <script src="/profile.js?v=4" defer></script>
+  <script src="/profile.js?v=5" defer></script>
   <script src="/ghosts.js?v=4" defer></script>
   <script src="/elite.js?v=9" defer></script>
   <script src="/profile-extra.js?v=4" defer></script>

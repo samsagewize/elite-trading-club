@@ -26,9 +26,6 @@
   }
 
   function renderUser(user) {
-    $("whoName").textContent = user.name || "Member";
-    $("whoEmail").textContent = user.email;
-    $("whoSub").hidden = !user.subscriber;
     const t = user.tier || { name: "Bronze", id: "bronze", progress: 0 };
     const badge = $("tierBadge");
     badge.textContent = t.name;
@@ -56,6 +53,7 @@
 
   function renderHistory(entries) {
     const box = $("history");
+    if (!box) return;
     if (!entries || !entries.length) {
       box.innerHTML = '<p class="empty">No cards logged yet.</p>';
       return;

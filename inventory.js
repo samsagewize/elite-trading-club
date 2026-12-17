@@ -273,7 +273,7 @@
       el.classList.toggle("sel", on);
       el.setAttribute("aria-checked", on ? "true" : "false");
     });
-    $("modeTagline").textContent = TAGLINES[mode];
+    var mt=$("modeTagline"); if(mt) mt.textContent = TAGLINES[mode];
     $("sideToggle").classList.toggle("hidden", mode !== "trade");
     if (mode === "sell") state.side = "give";
     if (mode === "buy") state.side = "get";
@@ -1720,7 +1720,7 @@
     s.focus();
     try { s.setSelectionRange(s.value.length, s.value.length); } catch (e) {}
   });
-  $("refreshAllBtn").addEventListener("click", function () { refreshAllPrices(); });
+  var rab=$("refreshAllBtn"); if(rab) rab.addEventListener("click", function () { refreshAllPrices(); });
 
   // ---------- edit sheet ----------
   function setEditPaid(s) {
@@ -1907,7 +1907,7 @@
         el.classList.toggle("sel", on);
         el.setAttribute("aria-checked", on ? "true" : "false");
       });
-      $("modeTagline").textContent = TAGLINES[act];
+      var mt2=$("modeTagline"); if(mt2) mt2.textContent = TAGLINES[act];
       $("sideToggle").classList.toggle("hidden", act !== "trade");
       setSide(act === "trade" ? "get" : "give");
       addOwnedToDeal(id);

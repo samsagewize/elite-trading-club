@@ -301,31 +301,14 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
 </script>
 </head>
 <body>
-  <div class="topbar">
-    <a class="ghost-link" href="/" aria-label="Elite Trading Club home">
-      <picture>
-        <source type="image/webp" srcset="/img/ghost.webp">
-        <img src="/img/ghost.png" width="298" height="400" alt="">
-      </picture>
-    </a>
-    <nav class="tabs" aria-label="Main">
-      <a href="/">Home</a>
-      <a href="/search">Search</a>
-      <a href="/profile">Rewards</a>
-      <a href="/inventory" aria-current="page">Inventory</a>
-    </nav>
-  </div>
-
   <main class="page search-page">
 
     <!-- HOME · MODE + SCAN -->
     <section class="screen" id="screen-home">
       <div class="who" id="who"></div>
       <h1 class="fade search-title">Scan a card</h1>
-      <p class="tagline fade" id="modeTagline">Buying? Scan their cards, offer a % of market, done.</p>
       <section class="block" id="profileGate">
         <h2 class="question">Create your profile to add to your inventory</h2>
-        <p class="hint">Your profile is your inventory — pick your ghost, create your profile, then hit Add inventory and scan your cards in.</p>
         <a class="ig-btn continue" href="/profile" style="display:block;text-align:center;text-decoration:none">Create profile</a>
         <p class="hint center">Already have one? <a href="/profile">Log in</a></p>
       </section>
@@ -353,11 +336,6 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
         <input id="photoInput" type="file" accept="image/*" capture="environment" hidden>
         <label class="text-btn" for="uploadInput"><span>or upload a photo</span></label>
         <input id="uploadInput" type="file" accept="image/*" hidden>
-        <p class="hint center">Fill the frame and avoid glare. One card, or many at once below.</p>
-        <div class="steps-hint" aria-label="How it works">
-          <span><b>1</b>Take a photo</span><span><b>2</b>Tap your card</span>
-          <span><b>3</b>Bought or sold?</span><span><b>4</b>Save</span>
-        </div>
         <div class="batch-btns">
           <label for="batchInput">📸 Photo of many cards<small>lay out up to 10, one photo</small></label>
           <button type="button" id="contScanBtn">Keep scanning<small>camera stays open, snap snap snap</small></button>
@@ -594,7 +572,6 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
         <p class="hint">Log in to see your cards.</p>
         <button class="ig-btn continue" id="dashLoginBtn" type="button">Log in</button>
       </div>
-      <p class="hint">Your cards and what they are worth. Tap a card to change anything.</p>
       <div id="tiles"></div>
       <button type="button" class="ghost-btn ghost-wide" id="refreshPricesTopBtn">↻ Update prices</button>
       <div class="inv-tools hidden" id="invTools">
@@ -602,7 +579,7 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
         <div class="filter-row" id="invFilters" role="radiogroup" aria-label="Filter inventory"></div>
       </div>
       <div id="binderSections"></div>
-      <p class="hint" id="invHint">Tap a card to edit condition, paid, your selling price, quantity or binder.</p>
+      <p class="hint" id="invHint"></p>
 
       <details class="more-sec" id="moreSec">
         <summary>More — want list, groups, past deals</summary>
@@ -623,7 +600,6 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
           <h2 class="block-title">Past deals</h2>
           <div id="transactions"></div>
         </section>
-        <button type="button" class="text-btn" id="refreshAllBtn" style="border:0;background:transparent;font:inherit;font-weight:700;padding:10px 0">Refresh all market prices</button>
       </details>
     </section>
 
@@ -699,7 +675,7 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
     <a href="https://www.instagram.com/elitetrading.club/" target="_blank" rel="noopener noreferrer">Instagram @elitetrading.club</a>
   </footer>
 
-  <script src="/inventory.js?v=14" defer></script>
+  <script src="/inventory.js?v=15" defer></script>
   <script src="/elite.js?v=9" defer></script>
 </body>
 </html>
