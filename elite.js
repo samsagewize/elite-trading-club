@@ -107,10 +107,30 @@
 
   /* Add to Home Screen: Android/Chrome prompt + iOS instructions.
      Hidden when already installed (standalone) or dismissed. */
+  /* No service worker: a stale cached build kept showing a removed
+     MODERN button. Unregister any existing worker and clear caches. */
   if ("serviceWorker" in navigator) {
-    window.addEventListener("load", function () {
-      navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then(function(r){ if(r) r.update(); }).catch(function () {});
+    navigator.serviceWorker.getRegistrations().then(function (regs) {
+      regs.forEach(function (r) { r.unregister(); });
+    }).catch(function () {});
+  }
+  if (window.caches) {
+    caches.keys().then(function (keys) {
+      keys.forEach(function (k) { caches.delete(k); });
+    }).catch(function () {});
+  }
+  /* Belt and braces: kill any stale theme button that appears late. */
+  var killStale = function () {
+    document.querySelectorAll("#elite-btn,.elite-btn,#retro-btn,.retro-btn,.theme-btn").forEach(function(n){n.remove();});
+    document.querySelectorAll("button").forEach(function(n){
+      if (/^(modern|retro)$/i.test((n.textContent||"").trim())) n.remove();
     });
+  };
+  killStale();
+  if (window.MutationObserver) {
+    var mo = new MutationObserver(killStale);
+    mo.observe(document.documentElement, { childList: true, subtree: true });
+    setTimeout(function () { mo.disconnect(); }, 15000);
   }
   var standalone = window.matchMedia("(display-mode: standalone)").matches ||
     window.navigator.standalone === true;

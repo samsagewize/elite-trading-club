@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/styles.css?v=8">
-  <link rel="stylesheet" href="/elite.css?v=6">
+  <link rel="stylesheet" href="/elite.css?v=7">
   <style>
     /* DeckTradr-style vendor POS, in the site's own language. One step per screen. */
     .hidden{display:none!important}
@@ -277,6 +277,12 @@
     .cam-snap{flex:1;min-height:60px;border-radius:999px;border:0;background:var(--gold);color:var(--gold-ink);font:inherit;font-weight:900;font-size:1.05rem;cursor:pointer}
     .cam-done{min-height:60px;padding:0 22px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:inherit;font-weight:800;cursor:pointer}
   </style>
+<script>/* Kill stale service worker/caches (removed MODERN button kept reappearing) */
+(function(){try{
+if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister();});});}
+if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.delete(x);});});}
+}catch(e){}})();
+</script>
 </head>
 <body>
   <div class="topbar">
@@ -678,6 +684,6 @@
   </footer>
 
   <script src="/inventory.js?v=13" defer></script>
-  <script src="/elite.js?v=6" defer></script>
+  <script src="/elite.js?v=7" defer></script>
 </body>
 </html>

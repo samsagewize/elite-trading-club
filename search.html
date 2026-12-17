@@ -11,7 +11,13 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/styles.css?v=8">
-  <link rel="stylesheet" href="/elite.css?v=6">
+  <link rel="stylesheet" href="/elite.css?v=7">
+<script>/* Kill stale service worker/caches (removed MODERN button kept reappearing) */
+(function(){try{
+if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister();});});}
+if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.delete(x);});});}
+}catch(e){}})();
+</script>
 </head>
 <body>
   <nav class="tabs" aria-label="Main">
@@ -117,7 +123,7 @@
 
   <script src="/scan.js?v=2" defer></script>
   <script src="/search.js?v=5" defer></script>
-  <script src="/elite.js?v=6" defer></script>
+  <script src="/elite.js?v=7" defer></script>
   <script src="/search-add.js?v=1" defer></script>
 </body>
 </html>
