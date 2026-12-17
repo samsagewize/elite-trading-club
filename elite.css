@@ -184,3 +184,11 @@ body.etc-intro-lock{overflow:hidden}
 .leader-name small,.leader-stats small{display:block;color:#a7a7b3;font-weight:600;font-size:.76rem}
 .leader-stats{text-align:right;flex:0 0 auto}
 .leader-stats b{color:#c8ff3d}
+.welcome-cta{max-width:640px;margin:18px auto;padding:22px;border-radius:24px;background:#14161c;border:1px solid rgba(200,255,61,.35);text-align:center}
+.welcome-cta h2{margin:0 0 8px;font-size:1.7rem}
+.welcome-btn{display:block;min-height:60px;line-height:60px;border-radius:999px;background:#c8ff3d;color:#10130a;font-weight:900;font-size:1.15rem;text-decoration:none;margin:14px 0 10px}
+.welcome-alt{display:inline-block;color:#c8ff3d;font-weight:900;text-decoration:none;padding:8px}
+.welcome-steps{max-width:640px;margin:18px auto;padding:0;list-style:none;text-align:left;display:grid;gap:10px}
+.welcome-steps li{background:#14161c;border-radius:18px;padding:16px;display:grid;gap:4px}
+.welcome-steps b{color:#c8ff3d}
+.welcome-binder{max-width:640px;margin:18px auto;padding:22px;border-radius:24px;background:#14161c;text-align:center}

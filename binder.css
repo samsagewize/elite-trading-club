@@ -54,3 +54,16 @@
 .binder-sheet .go{display:block;width:100%;min-height:54px;line-height:54px;border-radius:999px;background:#c8ff3d;color:#10130a;font-weight:900;text-decoration:none;margin-bottom:9px}
 .binder-sheet .alt{width:100%;min-height:50px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#fff;font:inherit;font-weight:800;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.binder-wrap.open .binder-open,.binder-page.flip{animation:none}}
+.bedit-label{text-align:left;font-weight:900;margin:14px 0 8px;color:#f3f1ea}
+.bedit-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}
+.bedit-chips::-webkit-scrollbar{display:none}
+.bedit-chips button{flex:0 0 auto;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:#1d2027;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+.bedit-chips button.sel{background:#c8ff3d;color:#10130a;border-color:#c8ff3d}
+.bedit-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left}
+.bedit-grid label{font-weight:800;color:#a7a7b3;font-size:.9rem}
+.bedit-grid input{width:100%;min-height:52px;margin-top:6px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:#0e1014;color:#fff;font:inherit;font-size:1.1rem;font-weight:900;padding:0 12px;box-sizing:border-box}
+.bedit-qty{display:flex;align-items:center;gap:18px;justify-content:center}
+.bedit-qty button{width:52px;height:52px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:#1d2027;color:#fff;font-size:1.5rem;font-weight:900;cursor:pointer}
+.bedit-qty b{font-size:1.4rem;min-width:44px}
+.bedit-msg{color:#ff8a8a;font-weight:800;min-height:1.2em}
+.binder-sheet button.go{border:0;cursor:pointer;font:inherit}

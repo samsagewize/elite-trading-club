@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Elite Trading Club</title>
-  <meta name="description" content="Elite Trading Club is a focused community for traders. Follow us on Instagram @elitetrading.club.">
+  <title>Welcome to Elite Trading Club — Scan a card, know its price</title>
+  <meta name="description" content="Scan your cards, see the market price, track your inventory and show stash, and earn points. Made for vendors and collectors.">
   <link rel="canonical" href="https://elite-trading-club.vercel.app/">
 
   <meta property="og:type" content="website">
@@ -30,7 +30,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Elite Trading Club">
   <link rel="stylesheet" href="/styles.css?v=11">
-  <link rel="stylesheet" href="/elite.css?v=9">
+  <link rel="stylesheet" href="/elite.css?v=10">
 <script>/* Kill stale service worker/caches (removed MODERN button kept reappearing) */
 (function(){try{
 if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister();});});}
@@ -65,8 +65,25 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
       <div class="floor-shadow" aria-hidden="true"></div>
     </div>
 
-    <h1 class="fade">Elite Trading Club</h1>
-    <p class="tagline fade">A focused community for traders.</p>
+    <h1 class="fade">Welcome to Elite Trading Club</h1>
+    <p class="tagline fade">Scan a card. Know what it's worth. Keep every card you own in your binder.</p>
+    <section class="welcome-cta fade" aria-label="Start here">
+      <h2>Do you have a card?</h2>
+      <p>Tap here, make your profile, and add it to your inventory — just take a photo. No typing card names or numbers.</p>
+      <a class="welcome-btn" href="/inventory">📷 Tap here — scan my card</a>
+      <a class="welcome-alt" href="/profile">Make my profile first</a>
+    </section>
+    <ol class="welcome-steps fade" aria-label="How it works">
+      <li><b>1 · Take a photo</b><span>One card, or lay out up to 10 and scan them all at once.</span></li>
+      <li><b>2 · See the price</b><span>We recognize the card and show the market, recent sales, and PSA 10 eBay sold prices.</span></li>
+      <li><b>3 · Bought or sold?</b><span>Tap a button, type what you paid, set your selling price.</span></li>
+      <li><b>4 · It's in your binder</b><span>Track your inventory and show stash, watch profit and markdown, earn points for every card.</span></li>
+    </ol>
+    <section class="welcome-binder fade" aria-label="Your binder">
+      <h2>Your cards live in your binder 👻</h2>
+      <p>Slide it open like a video game. Tap any card to change its condition — Raw, Near Mint, PSA graded — and set the exact price you want to sell it for.</p>
+      <a class="welcome-alt" href="/profile">Open my binder ›</a>
+    </section>
 
     <div class="subscribe fade">
       <button type="button" id="subOpen" class="ig-btn" aria-expanded="false" aria-controls="subForm">Subscribe</button>
@@ -92,18 +109,9 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
 
     <div class="ticker" aria-hidden="true"><div class="ticker-track"><span>Community <b>✦</b></span><span>Signals <b>✦</b></span><span>Education <b>✦</b></span><span>Scan a card <b>✦</b></span><span>Elite Trading Club <b>✦</b></span><span>Community <b>✦</b></span><span>Signals <b>✦</b></span><span>Education <b>✦</b></span><span>Scan a card <b>✦</b></span><span>Elite Trading Club <b>✦</b></span></div></div>
     <ul class="features">
-      <li class="fade">
-        <h2>Community</h2>
-        <p>A place to connect with other traders, ask questions, and grow alongside people on the same path.</p>
-      </li>
-      <li class="fade">
-        <h2>Signals</h2>
-        <p>Market ideas and setups shared with the club — so you can study them, compare notes, and think for yourself.</p>
-      </li>
-      <li class="fade">
-        <h2>Education</h2>
-        <p>Conversations and resources that help you build a clearer, more disciplined approach — at your own pace.</p>
-      </li>
+      <li class="fade"><h2>For vendors at shows</h2><p>Know exactly what you brought, what you paid, and what to sell it for — updated card by card, all day.</p></li>
+      <li class="fade"><h2>Earn points</h2><p>+10 for every card you log, +5 with a photo, +50 for your first card. Climb from Bronze to Silver to Gold.</p></li>
+      <li class="fade"><h2>Leaderboard</h2><p>Who has the most cards in the club? Add yours and take your spot.</p></li>
     </ul>
     <section class="reward-card" aria-label="Leaderboard" style="max-width:640px;margin:18px auto;text-align:left">
       <h2>🏆 Leaderboard</h2>
