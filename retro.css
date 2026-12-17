@@ -2,8 +2,11 @@
    Default black/gold design is untouched when retro is off. */
 
 html.retro-early,html.retro-early body{background:#008080}
-.retro-toggle{flex:0 0 auto;min-height:40px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font:inherit;font-weight:650;font-size:.8rem;cursor:pointer;-webkit-tap-highlight-color:transparent;white-space:nowrap}
-.retro-toggle:hover{color:var(--text);border-color:var(--gold)}
+.etc-red-button{position:fixed;right:18px;bottom:22px;z-index:9999;width:58px;height:58px;border-radius:50%;border:3px solid rgba(255,255,255,.85);background:radial-gradient(circle at 32% 28%,#ff8a80 0,#ff2d20 42%,#c40000 78%,#8f0000 100%);box-shadow:0 8px 24px rgba(255,45,32,.45),inset 0 -6px 12px rgba(0,0,0,.35),inset 0 4px 8px rgba(255,255,255,.45);cursor:pointer;-webkit-tap-highlight-color:transparent;padding:0}
+.etc-red-button:active{transform:scale(.93)}
+.etc-red-button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+body.retro .etc-red-button{bottom:64px;border-radius:50%!important;box-shadow:0 8px 24px rgba(0,0,0,.45),inset 0 -6px 12px rgba(0,0,0,.35),inset 0 4px 8px rgba(255,255,255,.45)!important}
+@media (prefers-reduced-motion:no-preference){.etc-red-button{animation:etc-red-pulse 2.2s ease-in-out infinite}@keyframes etc-red-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}}
 .retro-desktop,.retro-taskbar,.retro-titlebar{display:none}
 
 /* ---------- Desktop ---------- */
@@ -46,11 +49,11 @@ body.retro .retro-win-btn:active{border-top:1px solid #404040;border-left:1px so
 
 /* ---------- Nav as a gray toolbar ---------- */
 body.retro .tabs{width:min(560px,calc(100% - 16px));margin:10px auto 0;padding:4px;gap:4px;flex-wrap:wrap}
-body.retro .tabs a,body.retro .retro-toggle{
+body.retro .tabs a{
   background:#c0c0c0;color:#000;min-height:34px;font-size:13px;font-weight:700;
   border-top:2px solid #fff;border-left:2px solid #fff;border-right:2px solid #404040;border-bottom:2px solid #404040;
 }
-body.retro .tabs a:active,body.retro .retro-toggle:active{
+body.retro .tabs a:active{
   border-top:2px solid #404040;border-left:2px solid #404040;border-right:2px solid #fff;border-bottom:2px solid #fff;
 }
 body.retro .tabs a[aria-current="page"]{background:#dfdfdf;color:#000;

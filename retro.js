@@ -17,18 +17,16 @@
     return n;
   }
 
-  /* Toggle button in the nav (always visible, both modes) */
-  var nav = document.querySelector('.tabs');
-  var toggle = el('button', 'retro-toggle');
+  /* Plain red button: switches appearance, no visible label */
+  var toggle = el('button', 'etc-red-button');
   toggle.type = 'button';
-  toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
   function paintToggle() {
-    toggle.textContent = on ? '✨ Modern' : '🖥 Retro';
+    toggle.textContent = '';
     toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
-    toggle.title = on ? 'Back to the modern look' : 'Retro Windows mode';
+    toggle.setAttribute('aria-label', 'Switch appearance');
   }
   paintToggle();
-  if (nav) nav.appendChild(toggle);
+  document.body.appendChild(toggle);
 
   /* Window title bar on the main page window */
   var main = document.querySelector('main.page');
@@ -75,8 +73,7 @@
     '<a href="/search">📷&nbsp; Scan a card</a>' +
     '<a href="/inventory">🗂️&nbsp; Inventory</a>' +
     '<a href="/profile">👤&nbsp; Profile / Rewards</a>' +
-    '<div class="retro-menu-sep"></div>' +
-    '<button type="button" data-retro-off>✨&nbsp; Modern mode</button>';
+    '';
   document.body.appendChild(menu);
 
   var startBtn = taskbar.querySelector('.retro-start');
@@ -89,7 +86,6 @@
   document.addEventListener('click', function (e) {
     if (!menu.contains(e.target)) closeMenu();
   });
-  menu.querySelector('[data-retro-off]').addEventListener('click', function () { setRetro(false); });
   taskbar.querySelector('.retro-task-btn').addEventListener('click', function () {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
