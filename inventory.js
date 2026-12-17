@@ -276,13 +276,13 @@
       var img = new Image();
       img.onload = function () {
         URL.revokeObjectURL(url);
-        var max = 1280;
+        var max = 900;
         var scale = Math.min(1, max / Math.max(img.width, img.height));
         var canvas = document.createElement("canvas");
         canvas.width = Math.max(1, Math.round(img.width * scale));
         canvas.height = Math.max(1, Math.round(img.height * scale));
         canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", 0.85));
+        resolve(canvas.toDataURL("image/jpeg", 0.72));
       };
       img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("Couldn't read that photo.")); };
       img.src = url;
@@ -299,9 +299,21 @@
       $("photoPreview").innerHTML =
         '<div class="preview"><img alt="Your card photo" src="' + dataUrl + '">' +
         '<div class="muted small">Got it. Identifying the card…</div></div>';
-      var d = await api("/api/identify", {
-        method: "POST", body: JSON.stringify({ image: dataUrl }),
-      });
+      var t0 = Date.now();
+      var tick = setInterval(function () {
+        var s = Math.round((Date.now() - t0) / 1000);
+        loading($("identifyMsg"), "Reading your card… " + s + "s" +
+          (s > 8 ? " — almost there, or type name/number below" : ""));
+      }, 1000);
+      var ctrl = new AbortController();
+      var abortT = setTimeout(function () { ctrl.abort(); }, 30000);
+      var d;
+      try {
+        d = await api("/api/identify", {
+          method: "POST", body: JSON.stringify({ image: dataUrl }),
+          signal: ctrl.signal,
+        });
+      } finally { clearInterval(tick); clearTimeout(abortT); }
       if (d.card && d.card.name) {
         state.identified = d.card;
         setGame(d.card.game);
@@ -315,7 +327,7 @@
         notice($("identifyMsg"), "");
         var q = d.query || [d.card.name, d.card.number].filter(Boolean).join(" ");
         $("manualQuery").value = q;
-        searchMarket(q);
+        searchMarket(q, d.queries);
       } else {
         $("photoPreview").innerHTML = "";
         notice($("identifyMsg"),
@@ -386,15 +398,34 @@
   }
 
   // ---------- review: matches, recent solds, offer ----------
-  async function searchMarket(query) {
+  async function searchMarket(query, queries) {
     show("card");
     $("matchBox").classList.remove("hidden");
     $("matches").innerHTML = '<div class="notice"><span class="spin"></span>Searching TCGplayer…</div>';
     $("cardMarket").classList.add("hidden");
     try {
-      var d = await api("/api/tcgplayer?game=" + encodeURIComponent(state.game) +
-        "&q=" + encodeURIComponent(query));
-      state.matches = (d.products || []).slice(0, 8);
+      var qs = (queries && queries.length ? queries : [query]).slice(0, 5);
+      $("matches").innerHTML = '<div class="notice"><span class="spin"></span>Loading all possibilities (' + qs.length + ' searches)…</div>';
+      var settled = await Promise.allSettled(qs.map(function (q) {
+        return api("/api/tcgplayer?game=" + encodeURIComponent(state.game) +
+          "&q=" + encodeURIComponent(q));
+      }));
+      var seen = {}, merged = [];
+      settled.forEach(function (r) {
+        if (r.status !== "fulfilled") return;
+        (r.value.products || []).forEach(function (p) {
+          var k = p.id || (p.name + "|" + p.set + "|" + p.number);
+          if (!seen[k]) { seen[k] = 1; merged.push(p); }
+        });
+      });
+      // Exact number matches first, then priced, then the rest.
+      var num = state.identified && state.identified.number;
+      merged.sort(function (a, b) {
+        var an = num && a.number === num ? 0 : 1, bn = num && b.number === num ? 0 : 1;
+        if (an !== bn) return an - bn;
+        return (b.marketPrice != null) - (a.marketPrice != null);
+      });
+      state.matches = merged.slice(0, 24);
       if (!state.matches.length) {
         $("matches").innerHTML =
           '<div class="notice err">No TCGplayer matches for “' + esc(query) +
