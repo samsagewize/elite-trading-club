@@ -1,0 +1,138 @@
+/* Retro mode: Windows 95/98 desktop. Toggle adds body.retro (see retro.js).
+   Default black/gold design is untouched when retro is off. */
+
+html.retro-early,html.retro-early body{background:#008080}
+.retro-toggle{flex:0 0 auto;min-height:40px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font:inherit;font-weight:650;font-size:.8rem;cursor:pointer;-webkit-tap-highlight-color:transparent;white-space:nowrap}
+.retro-toggle:hover{color:var(--text);border-color:var(--gold)}
+.retro-desktop,.retro-taskbar,.retro-titlebar{display:none}
+
+/* ---------- Desktop ---------- */
+body.retro{
+  --bg:#008080;--text:#000;--muted:#222;--gold:#000080;--gold-ink:#fff;--cyan:#000080;
+  --line:#808080;--font:Tahoma,"MS Sans Serif","Segoe UI",Geneva,sans-serif;
+  background:#008080;color:#000;font-family:var(--font);font-size:14px;
+  padding-bottom:52px;-webkit-font-smoothing:none;
+}
+body.retro *{border-radius:0!important;box-shadow:none!important;text-shadow:none!important;backdrop-filter:none!important}
+body.retro img{image-rendering:pixelated}
+body.retro .aura,body.retro .sparkle,body.retro .float-ghosts,body.retro .floor-shadow{display:none!important}
+body.retro .fade{animation:none!important;opacity:1!important;transform:none!important}
+body.retro .ticker{display:none}
+
+/* Bevel helpers via borders */
+body.retro .page,body.retro footer,body.retro .tabs,body.retro .retro-taskbar,body.retro .retro-startmenu{
+  background:#c0c0c0;color:#000;
+  border-top:2px solid #fff;border-left:2px solid #fff;border-right:2px solid #404040;border-bottom:2px solid #404040;
+  outline:1px solid #000;
+}
+body.retro .page{width:min(560px,calc(100% - 16px));margin:14px auto;padding:0 14px 18px;text-align:left}
+body.retro .home-page{text-align:center}
+body.retro footer{width:min(560px,calc(100% - 16px));margin:10px auto 18px;padding:10px 14px;text-align:center}
+body.retro footer a{color:#000080;text-decoration:underline}
+
+/* Window title bar (injected by retro.js) */
+body.retro .retro-titlebar{
+  display:flex;align-items:center;gap:6px;margin:0 -14px 14px;padding:3px 4px 3px 8px;
+  background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font-weight:700;font-size:13px;letter-spacing:.02em;
+}
+body.retro .retro-titlebar img{width:16px;height:16px;object-fit:contain}
+body.retro .retro-titlebar .retro-win-title{flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.retro .retro-win-btn{
+  width:18px;height:16px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+  background:#c0c0c0;color:#000;font-size:11px;font-weight:700;line-height:1;cursor:pointer;padding:0;
+  border-top:1px solid #fff;border-left:1px solid #fff;border-right:1px solid #404040;border-bottom:1px solid #404040;
+}
+body.retro .retro-win-btn:active{border-top:1px solid #404040;border-left:1px solid #404040;border-right:1px solid #fff;border-bottom:1px solid #fff}
+
+/* ---------- Nav as a gray toolbar ---------- */
+body.retro .tabs{width:min(560px,calc(100% - 16px));margin:10px auto 0;padding:4px;gap:4px;flex-wrap:wrap}
+body.retro .tabs a,body.retro .retro-toggle{
+  background:#c0c0c0;color:#000;min-height:34px;font-size:13px;font-weight:700;
+  border-top:2px solid #fff;border-left:2px solid #fff;border-right:2px solid #404040;border-bottom:2px solid #404040;
+}
+body.retro .tabs a:active,body.retro .retro-toggle:active{
+  border-top:2px solid #404040;border-left:2px solid #404040;border-right:2px solid #fff;border-bottom:2px solid #fff;
+}
+body.retro .tabs a[aria-current="page"]{background:#dfdfdf;color:#000;
+  border-top:2px solid #404040;border-left:2px solid #404040;border-right:2px solid #fff;border-bottom:2px solid #fff}
+body.retro .brand-ghost{background:#c0c0c0!important;width:38px;height:34px}
+body.retro .brand-ghost img{animation:none!important;filter:none!important}
+
+/* ---------- Type & content ---------- */
+body.retro h1{font-size:26px;font-weight:700;color:#000;letter-spacing:0}
+body.retro h2{font-size:15px;color:#000}
+body.retro .tagline,body.retro .hint,body.retro p{color:#222}
+body.retro .mascot{width:min(190px,55vw)}
+body.retro .mascot .logo img{animation:none!important}
+body.retro .features{list-style:none;display:grid;gap:8px;margin-top:14px;text-align:left}
+body.retro .features li{background:#fff;padding:10px 12px;
+  border-top:2px solid #404040;border-left:2px solid #404040;border-right:2px solid #fff;border-bottom:2px solid #fff}
+
+/* Chunky buttons + inset fields everywhere */
+body.retro button,body.retro .ig-btn,body.retro .go-btn,body.retro .chip,body.retro .snap-btn,body.retro input[type="submit"]{
+  background:#c0c0c0!important;color:#000!important;font-family:var(--font);font-weight:700;
+  border-top:2px solid #fff!important;border-left:2px solid #fff!important;
+  border-right:2px solid #404040!important;border-bottom:2px solid #404040!important;
+}
+body.retro button:active,body.retro .ig-btn:active,body.retro .chip[aria-checked="true"]{
+  border-top:2px solid #404040!important;border-left:2px solid #404040!important;
+  border-right:2px solid #fff!important;border-bottom:2px solid #fff!important;background:#dfdfdf!important;
+}
+body.retro input,body.retro select,body.retro textarea{
+  background:#fff!important;color:#000!important;font-family:var(--font);
+  border-top:2px solid #404040!important;border-left:2px solid #404040!important;
+  border-right:2px solid #fff!important;border-bottom:2px solid #fff!important;
+}
+body.retro a{color:#000080}
+body.retro .tabs a,body.retro .retro-desktop a,body.retro .retro-taskbar a,body.retro .retro-startmenu a{color:#000;text-decoration:none}
+
+/* Cards/panels inside inventory & profile become white inset panes */
+body.retro .card,body.retro .panel,body.retro .sheet,body.retro .result,body.retro .deal-bar,body.retro .ledger,body.retro .binder,body.retro .wishlist{
+  background:#fff!important;color:#000!important;
+  border-top:2px solid #404040;border-left:2px solid #404040;border-right:2px solid #fff;border-bottom:2px solid #fff;
+}
+
+/* ---------- Desktop icons ---------- */
+body.retro .retro-desktop{
+  display:flex;flex-direction:column;gap:14px;position:fixed;left:10px;top:64px;z-index:5;width:76px;
+}
+body.retro .retro-icon{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;
+  color:#fff!important;font-size:11px;line-height:1.15;padding:4px 2px;-webkit-tap-highlight-color:transparent}
+body.retro .retro-icon .retro-icon-art{font-size:28px;line-height:1;filter:drop-shadow(1px 1px 0 rgba(0,0,0,.6))}
+body.retro .retro-icon img{width:34px;height:34px;object-fit:contain;filter:drop-shadow(1px 1px 0 rgba(0,0,0,.6))}
+body.retro .retro-icon span{background:#008080;padding:0 2px}
+body.retro .retro-icon:active span,body.retro .retro-icon:focus-visible span{background:#000080}
+@media (max-width:760px){
+  body.retro .retro-desktop{position:static;flex-direction:row;flex-wrap:wrap;width:min(560px,calc(100% - 16px));margin:10px auto 0;gap:6px}
+  body.retro .retro-icon{width:70px}
+}
+
+/* ---------- Taskbar + Start menu ---------- */
+body.retro .retro-taskbar{
+  display:flex;align-items:center;gap:6px;position:fixed;left:0;right:0;bottom:0;z-index:50;
+  padding:4px 6px calc(4px + env(safe-area-inset-bottom));border-left:0;border-right:0;border-bottom:0;outline:none;
+}
+body.retro .retro-start{
+  display:flex;align-items:center;gap:6px;min-height:34px;padding:2px 12px 2px 6px;font-size:14px;font-style:italic;
+}
+body.retro .retro-start img{width:20px;height:20px;object-fit:contain}
+body.retro .retro-task-btn{flex:1;max-width:220px;min-height:34px;padding:2px 10px;text-align:left;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+body.retro .retro-clock{margin-left:auto;padding:6px 12px;font-size:13px;background:#c0c0c0;
+  border-top:2px solid #404040;border-left:2px solid #404040;border-right:2px solid #fff;border-bottom:2px solid #fff}
+body.retro .retro-startmenu{
+  position:fixed;left:4px;bottom:calc(46px + env(safe-area-inset-bottom));z-index:51;width:min(240px,80vw);
+  padding:4px;display:none;
+}
+body.retro .retro-startmenu.open{display:block}
+body.retro .retro-startmenu a,body.retro .retro-startmenu button{
+  display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;font-size:14px;text-align:left;
+  background:transparent!important;border:0!important;color:#000;cursor:pointer;font-family:var(--font);
+}
+body.retro .retro-startmenu a:hover,body.retro .retro-startmenu button:hover{background:#000080!important;color:#fff}
+body.retro .retro-startmenu .retro-menu-sep{height:0;margin:4px 2px;
+  border-top:1px solid #808080;border-bottom:1px solid #fff}
+
+@media (prefers-reduced-motion:reduce){
+  body.retro *,body.retro *::before,body.retro *::after{animation:none!important;transition:none!important}
+}
