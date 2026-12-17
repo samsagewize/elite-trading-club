@@ -194,7 +194,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
-    intro(); buildPicker(); paint(); syncProfile(); reveal();
+    buildPicker(); // intro now lives in elite.js (standalone launch) paint(); syncProfile(); reveal();
     var form = document.getElementById("registerForm");
     if (form) form.addEventListener("submit", function () {
       // Existing profile.js handles signup; once the session exists, save ghost.
