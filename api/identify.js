@@ -58,7 +58,7 @@ module.exports = async (req, res) => {
   const needsSetup = /API key not valid|invalid api key/i.test(msg);
   return send(res, 200, { card: null, code: needsSetup ? "needs_setup" : "failed",
     ms: Date.now() - started,
-    error: needsSetup ? "Photo recognition isn't switched on yet."
+    detail: msg.slice(0,200), error: needsSetup ? "Photo recognition isn't switched on yet."
       : "Couldn't read the card quickly — type the name/number below." });
 };
 
