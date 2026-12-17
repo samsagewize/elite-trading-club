@@ -2,7 +2,7 @@
 // Buy / Sell / Trade modes -> scan or search cards into one deal ->
 // review match, condition, % offer -> checkout saves the whole deal.
 // Collection: binders (Inventory, Stash, custom), wishlist, portfolio.
-// Scanning works logged out; login is only asked at checkout.
+// Profile is the gateway to inventory: create a profile first, then Add inventory.
 // All API/user text is escaped before it touches innerHTML.
 (function () {
   "use strict";
@@ -165,6 +165,8 @@
       $("who").innerHTML = "";
       $("dashWho").innerHTML = "";
     }
+    $("profileGate").classList.toggle("hidden", !!state.user);
+    $("addInventoryBtn").classList.toggle("hidden", !state.user);
     $("authBox").classList.toggle("hidden", !!state.user);
     $("checkoutBtn").classList.toggle("hidden", !state.user);
     $("dashAuth").classList.toggle("hidden", !!state.user);
@@ -193,6 +195,22 @@
   }
   $("loginBtn").addEventListener("click", function () { authSubmit("login"); });
   $("registerBtn").addEventListener("click", function () { authSubmit("register"); });
+  function requireProfile(e) {
+    if (state.user) return false;
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    $("profileGate").classList.remove("hidden");
+    $("profileGate").scrollIntoView({ behavior: "smooth", block: "center" });
+    return true;
+  }
+  document.querySelectorAll('label[for="photoInput"], label[for="uploadInput"]').forEach(function (l) {
+    l.addEventListener("click", function (e) { requireProfile(e); });
+  });
+  $("manualBtn").addEventListener("click", function (e) { requireProfile(e); }, true);
+  $("addInventoryBtn").addEventListener("click", function () {
+    if (requireProfile()) return;
+    setMode("buy"); show("home");
+    document.querySelector(".snap").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
   $("dashLoginBtn").addEventListener("click", function () {
     renderDeal(); show("deal");
     $("authEmail").focus();
