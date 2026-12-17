@@ -3,6 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <script>/* App launch opens homepage first (old installed icons start at /inventory) */
+  (function(){try{
+    var standalone=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+    if(!standalone)return;
+    var p=location.pathname.replace(/\/$/,"")||"/";
+    if(p==="/"||p==="/index.html"){sessionStorage.setItem("etc_home_first_done","1");return;}
+    if(sessionStorage.getItem("etc_home_first_done"))return;
+    sessionStorage.setItem("etc_home_first_done","1");
+    if(location.search||location.hash)return;
+    if(document.referrer){try{if(new URL(document.referrer).origin===location.origin)return;}catch(e){}}
+    location.replace("/");
+  }catch(e){}})();</script>
   <title>Welcome to Elite Trading Club — Scan a card, know its price</title>
   <meta name="description" content="Scan your cards, see the market price, track your inventory and show stash, and earn points. Made for vendors and collectors.">
   <link rel="canonical" href="https://elite-trading-club.vercel.app/">
