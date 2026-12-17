@@ -112,3 +112,28 @@ body:not(.elite) .pts-pill{background:rgba(212,160,23,.14);color:var(--text)}
 body.elite .act-panel{background:#14161c;border-color:rgba(200,255,61,.22)}
 body.elite .sales-chart{color:#c8ff3d}
 body.elite .act-row .amt{color:#c8ff3d}
+
+/* Add to Home Screen */
+.etc-install{position:fixed;left:50%;transform:translateX(-50%);
+  bottom:calc(86px + env(safe-area-inset-bottom));z-index:9400;
+  width:min(448px,calc(100% - 24px));display:flex;align-items:center;gap:11px;
+  padding:11px 12px;border-radius:18px;background:#14161c;color:#f3f1ea;
+  border:1px solid rgba(200,255,61,.45);box-shadow:0 12px 34px rgba(0,0,0,.55);
+  font:inherit;text-align:left}
+.etc-install img{width:42px;height:42px;border-radius:11px;flex:0 0 auto}
+.etc-install .t{flex:1;min-width:0}
+.etc-install .t b{display:block;font-size:.95rem}
+.etc-install .t span{color:#a7a7b3;font-size:.78rem}
+.etc-install .go{flex:0 0 auto;min-height:46px;padding:0 16px;border:0;border-radius:999px;
+  background:#c8ff3d;color:#10130a;font:inherit;font-weight:900;cursor:pointer}
+.etc-install .x{flex:0 0 auto;border:0;background:transparent;color:#a7a7b3;
+  font-size:1.25rem;cursor:pointer;padding:6px}
+.etc-ios-sheet{position:fixed;inset:0;z-index:9700;display:flex;align-items:flex-end;
+  justify-content:center;background:rgba(0,0,0,.62)}
+.etc-ios-sheet .card{width:min(480px,100%);background:#14161c;color:#f3f1ea;
+  border-radius:22px 22px 0 0;padding:20px 20px calc(22px + env(safe-area-inset-bottom));
+  font:inherit}
+.etc-ios-sheet h2{margin:0 0 6px;font-size:1.25rem}
+.etc-ios-sheet ol{margin:10px 0;padding-left:22px;line-height:1.9;font-size:1rem}
+.etc-ios-sheet .go{width:100%;min-height:54px;border:0;border-radius:999px;
+  background:#c8ff3d;color:#10130a;font:inherit;font-weight:900;font-size:1rem;cursor:pointer}

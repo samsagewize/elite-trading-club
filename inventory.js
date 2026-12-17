@@ -83,13 +83,15 @@
   function today() { return new Date().toISOString().slice(0, 10); }
   function binderName(id) {
     if (id === "stash") return "Show stash";
+    if (id === "hidden") return "Hidden";
     if (!id || id === "inventory") return "My inventory";
     var b = state.binders.find(function (x) { return x.id === id; });
     return b ? b.name : "My inventory";
   }
   function allBinders() {
     return [{ id: "inventory", name: "My inventory" },
-            { id: "stash", name: "Show stash" }].concat(state.binders);
+            { id: "stash", name: "Show stash" },
+            { id: "hidden", name: "Hidden" }].concat(state.binders);
   }
   // Offer math: % of market, then the chosen rounding.
   function offerPrice(market, pct, rounding) {
@@ -121,7 +123,7 @@
   }
 
   // ---------- screens ----------
-  var SCREENS = ["home", "card", "deal", "done", "dash"];
+  var SCREENS = ["home", "card", "deal", "done", "dash", "batch"];
   var current = "home";
   function show(name) {
     current = name;
@@ -229,10 +231,10 @@
 
   // ---------- mode picker ----------
   var TAGLINES = {
-    buy: "Buying? Scan their cards, offer a % of market, done.",
-    sell: "Selling? Scan it or pick from your stock, set your price.",
-    trade: "Trading? Scan what you get and what you give — cash evens it out.",
-    collection: "Your binders, wishlist and what it's all worth.",
+    buy: "Step 1: take a photo of the card. We find the price for you.",
+    sell: "Step 1: take a photo, or pick a card from your inventory.",
+    trade: "Scan what you get and what you give. We do the math.",
+    collection: "Your cards and what they are worth.",
   };
   function setMode(mode) {
     if (mode !== state.mode && state.deal.length &&
@@ -281,19 +283,19 @@
     el.addEventListener("click", function () { setGame(el.dataset.game); });
   });
 
-  function downscale(file) {
+  function downscale(file, maxPx, quality) {
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(file);
       var img = new Image();
       img.onload = function () {
         URL.revokeObjectURL(url);
-        var max = 900;
+        var max = maxPx || 900;
         var scale = Math.min(1, max / Math.max(img.width, img.height));
         var canvas = document.createElement("canvas");
         canvas.width = Math.max(1, Math.round(img.width * scale));
         canvas.height = Math.max(1, Math.round(img.height * scale));
         canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", 0.72));
+        resolve(canvas.toDataURL("image/jpeg", quality || 0.72));
       };
       img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("Couldn't read that photo.")); };
       img.src = url;
@@ -1861,6 +1863,338 @@
       notice($("binderMsg"), "Binder “" + name + "” is ready.", "ok");
     } catch (e) { notice($("binderMsg"), e.message, "err"); }
   });
+
+  // ---------- batch scan: many cards, one photo / keep scanning ----------
+  // Step 1 photo(s) -> Step 2 check cards -> Step 3 bought/sold + where
+  // they go -> Step 4 save all. Buttons only; typing is just prices.
+  var batch = { photos: [], items: [], busy: false, buySell: "buy",
+    dest: "inventory", pct: 80, seq: 0 };
+  var COND_CYCLE = ["Near Mint", "Lightly Played", "Moderately Played",
+    "Heavily Played", "Damaged", "Raw", "PSA 10", "PSA 9", "BGS 9.5"];
+
+  function batchTotalsCalc() {
+    var mkt = 0, paid = 0, n = 0;
+    batch.items.forEach(function (it) {
+      if (!it.checked || !it.selected) return;
+      n++;
+      if (it.selected.marketPrice != null) mkt += it.selected.marketPrice;
+      paid += Number(it.price) || 0;
+    });
+    return { n: n, mkt: round2(mkt), paid: round2(paid) };
+  }
+  function renderBatchQueue() {
+    var html = batch.photos.map(function (ph) {
+      return '<div class="q"><img alt="" src="' + ph.thumb + '">' +
+        esc(ph.status) + "</div>";
+    }).join("");
+    $("batchQueue").innerHTML = html;
+    $("camQueue").innerHTML = html;
+    var reading = batch.photos.filter(function (p) { return p.status === "Reading…"; }).length;
+    $("camCount").textContent = batch.photos.length
+      ? batch.photos.length + " photo" + (batch.photos.length === 1 ? "" : "s") +
+        (reading ? " · reading " + reading + "…" : " · done reading")
+      : "";
+    if (reading) loading($("batchMsg"),
+      "Reading your photos… cards pop in below as we find them.");
+    else if (batch.items.length) notice($("batchMsg"),
+      "Found " + batch.items.length + " card" + (batch.items.length === 1 ? "" : "s") +
+      ". Check them, then Step 3 below.", "ok");
+  }
+  function renderBatch() {
+    renderBatchQueue();
+    // Step 3 controls
+    Array.prototype.forEach.call($("batchBuySell").querySelectorAll("[data-bbs]"),
+      function (el) {
+        var on = el.dataset.bbs === batch.buySell;
+        el.classList.toggle("sel", on);
+        el.setAttribute("aria-checked", on ? "true" : "false");
+      });
+    Array.prototype.forEach.call($("batchDest").querySelectorAll("[data-bdest]"),
+      function (el) {
+        var on = el.dataset.bdest === batch.dest;
+        el.classList.toggle("sel", on);
+        el.setAttribute("aria-checked", on ? "true" : "false");
+      });
+    $("batchDestLabel").textContent = batch.buySell === "sell"
+      ? "Where are they coming from?" : "Where do they go?";
+    $("batchPct").innerHTML = [60, 70, 80, 90, 100].map(function (pc) {
+      return '<button type="button" data-bpct="' + pc + '"' +
+        (batch.pct === pc ? ' class="sel"' : "") + ">" + pc + "%</button>";
+    }).join("");
+    Array.prototype.forEach.call($("batchPct").querySelectorAll("[data-bpct]"),
+      function (el) { el.addEventListener("click", function () {
+        batch.pct = Number(el.dataset.bpct);
+        batch.items.forEach(function (it) {
+          if (it.checked && it.selected && it.selected.marketPrice != null)
+            it.price = round2(it.selected.marketPrice * batch.pct / 100);
+        });
+        renderBatch();
+      }); });
+    $("batchList").innerHTML = batch.items.length ? batch.items.map(function (it) {
+      var p = it.selected;
+      var head = p
+        ? '<div class="nm">' + esc(p.name) + "</div>" +
+          '<div class="meta">' + esc(p.set || "") +
+          (p.number ? " · " + esc(p.number) : "") +
+          (it.identified.position ? " · " + esc(it.identified.position) : "") +
+          "<br>Market " + (p.marketPrice != null ? money(p.marketPrice) : "—") +
+          " · " + esc(it.condition) + "</div>"
+        : '<div class="nm">' + esc(it.identified.name) + "</div>" +
+          '<div class="meta">No price found — tap Fix, or untick it.</div>';
+      var fix = it.fixOpen ? '<div class="fix">' +
+        (it.matches.length ? it.matches.slice(0, 8).map(function (m, mi) {
+          return '<button type="button" data-bfix="' + it.id + ":" + mi + '"' +
+            (p && m.id === p.id ? ' class="sel"' : "") + ">" +
+            (m.image ? '<img alt="" src="' + esc(m.image) + '">' : "") +
+            "<span>" + esc(m.name) + '<span class="meta" style="display:block">' +
+            esc(m.set || "") + (m.number ? " · " + esc(m.number) : "") +
+            " · " + (m.marketPrice != null ? money(m.marketPrice) : "no price") +
+            "</span></span></button>";
+        }).join("") : '<div class="meta">No matches found for this one.</div>') +
+        "</div>" : "";
+      return '<div class="batch-row' + (it.checked ? "" : " off") + '">' +
+        '<button type="button" class="chk' + (it.checked ? " on" : "") +
+        '" data-bchk="' + it.id + '" aria-label="Include this card">✓</button>' +
+        (p && p.image ? '<img alt="" src="' + esc(p.image) + '">' : "<span></span>") +
+        "<div>" + head +
+        '<div class="row-btns">' +
+        '<button type="button" class="btn ghost" data-bfixbtn="' + it.id + '">' +
+        (it.fixOpen ? "Close" : "Fix — wrong card?") + "</button>" +
+        '<button type="button" class="btn ghost" data-bcond="' + it.id +
+        '">Condition: ' + esc(it.condition) + "</button>" +
+        '<button type="button" class="btn ghost danger" data-brm="' + it.id +
+        '">Remove</button></div></div>' +
+        '<input class="price" type="number" min="0" step="0.01" inputmode="decimal" ' +
+        'aria-label="Price for this card" data-bprice="' + it.id + '" value="' +
+        (it.price != null ? it.price : "") + '">' + fix + "</div>";
+    }).join("")
+      : '<div class="notice">No cards yet. Add a photo above — lay out up to 10 cards and snap once.</div>';
+    function on(sel, fn) {
+      Array.prototype.forEach.call($("batchList").querySelectorAll(sel), fn);
+    }
+    function find(id) { return batch.items.find(function (x) { return x.id === id; }); }
+    on("[data-bchk]", function (el) { el.addEventListener("click", function () {
+      var it = find(el.dataset.bchk); it.checked = !it.checked; renderBatch(); }); });
+    on("[data-brm]", function (el) { el.addEventListener("click", function () {
+      batch.items = batch.items.filter(function (x) { return x.id !== el.dataset.brm; });
+      renderBatch(); }); });
+    on("[data-bfixbtn]", function (el) { el.addEventListener("click", function () {
+      var it = find(el.dataset.bfixbtn); it.fixOpen = !it.fixOpen; renderBatch(); }); });
+    on("[data-bcond]", function (el) { el.addEventListener("click", function () {
+      var it = find(el.dataset.bcond);
+      var i = COND_CYCLE.indexOf(it.condition);
+      it.condition = COND_CYCLE[(i + 1) % COND_CYCLE.length];
+      renderBatch(); }); });
+    on("[data-bfix]", function (el) { el.addEventListener("click", function () {
+      var parts = el.dataset.bfix.split(":");
+      var it = find(parts[0]); var m = it.matches[Number(parts[1])];
+      if (!m) return;
+      it.selected = m; it.fixOpen = false; it.checked = true;
+      it.price = m.marketPrice != null
+        ? round2(m.marketPrice * batch.pct / 100) : it.price;
+      renderBatch(); }); });
+    on("[data-bprice]", function (el) { el.addEventListener("input", function () {
+      var it = find(el.dataset.bprice);
+      it.price = el.value === "" ? null : Number(el.value);
+      renderBatchTotalsOnly(); }); });
+    renderBatchTotalsOnly();
+  }
+  function renderBatchTotalsOnly() {
+    var t = batchTotalsCalc();
+    var diff = t.mkt ? Math.round((t.paid / t.mkt - 1) * 100) : null;
+    $("batchTotals").innerHTML =
+      '<div class="tile"><div class="k">' + t.n + " card" + (t.n === 1 ? "" : "s") +
+      ' ticked · market total</div><div class="v">' + money(t.mkt) + "</div></div>" +
+      '<div class="tile"><div class="k">' +
+      (batch.buySell === "sell" ? "You get" : batch.buySell === "owned"
+        ? "Value you already own" : "You pay") +
+      '</div><div class="v">' + money(t.paid) +
+      (diff != null ? ' <span class="muted">(' +
+        (diff < 0 ? "markdown " + diff + "%" : diff > 0 ? "markup +" + diff + "%" : "at market") +
+        ")</span>" : "") + "</div></div>";
+    $("batchSaveBtn").disabled = !t.n;
+    $("batchSaveBtn").textContent = t.n
+      ? "Save " + t.n + " card" + (t.n === 1 ? "" : "s") + " · " + money(t.paid)
+      : "Save all cards";
+  }
+  async function batchFindMatches(card) {
+    var game = card.game === "onepiece" ? "onepiece" : "pokemon";
+    var qs = (card.queries && card.queries.length ? card.queries
+      : [[card.name, card.number].filter(Boolean).join(" ")]).slice(0, 2);
+    var settled = await Promise.allSettled(qs.map(function (q) {
+      return api("/api/tcgplayer?game=" + game + "&q=" + encodeURIComponent(q));
+    }));
+    var seen = {}, merged = [];
+    settled.forEach(function (r) {
+      if (r.status !== "fulfilled") return;
+      (r.value.products || []).forEach(function (p) {
+        var k = p.id || (p.name + "|" + p.set + "|" + p.number);
+        if (!seen[k]) { seen[k] = 1; merged.push(p); }
+      });
+    });
+    merged.sort(function (a, b) {
+      var an = card.number && a.number === card.number ? 0 : 1;
+      var bn = card.number && b.number === card.number ? 0 : 1;
+      if (an !== bn) return an - bn;
+      return (b.marketPrice != null) - (a.marketPrice != null);
+    });
+    return merged.slice(0, 12);
+  }
+  async function processBatchQueue() {
+    if (batch.busy) return;
+    var ph = batch.photos.find(function (p) { return p.status === "Reading…"; });
+    if (!ph) return;
+    batch.busy = true;
+    try {
+      var d = await api("/api/identify", { method: "POST",
+        body: JSON.stringify({ image: ph.dataUrl, multi: true }) });
+      var cards = d.cards || (d.card ? [d.card] : []);
+      if (!cards.length) {
+        ph.status = "No cards found";
+        notice($("batchMsg"),
+          "Couldn't find cards in one photo. Try closer, less glare.", "err");
+      } else {
+        ph.status = cards.length + " found";
+        for (var i = 0; i < cards.length; i++) {
+          var card = cards[i];
+          var matches = await batchFindMatches(card).catch(function () { return []; });
+          var sel = matches[0] || null;
+          var slab = card.graded ? String(card.graded).toUpperCase()
+            .replace(/^BECKETT/, "BGS").replace(/\s+/g, " ").trim() : null;
+          batch.items.push({
+            id: "b" + (++batch.seq), identified: card, matches: matches,
+            selected: sel, checked: !!sel, fixOpen: !sel,
+            condition: GRADES.indexOf(slab) >= 0 ? slab : "Near Mint",
+            price: sel && sel.marketPrice != null
+              ? round2(sel.marketPrice * batch.pct / 100) : null,
+          });
+          renderBatch();
+        }
+      }
+    } catch (e) {
+      ph.status = "Try again";
+      notice($("batchMsg"), e.message, "err");
+    } finally {
+      batch.busy = false;
+      renderBatch();
+      processBatchQueue();
+    }
+  }
+  function queueBatchPhoto(dataUrl) {
+    batch.photos.push({ dataUrl: dataUrl, thumb: dataUrl, status: "Reading…" });
+    renderBatch();
+    processBatchQueue();
+  }
+  async function onBatchFiles(ev) {
+    var files = Array.prototype.slice.call(ev.target.files || []);
+    ev.target.value = "";
+    if (!files.length) return;
+    if (requireProfile()) return;
+    show("batch"); renderBatch();
+    for (var i = 0; i < files.length; i++) {
+      try { queueBatchPhoto(await downscale(files[i], 1400, 0.8)); }
+      catch (e) { notice($("batchMsg"), e.message, "err"); }
+    }
+  }
+  $("batchInput").addEventListener("change", onBatchFiles);
+  $("batchCamInput").addEventListener("change", onBatchFiles);
+  $("batchMoreBtn").addEventListener("click", function () { $("batchInput").click(); });
+  $("batchBackBtn").addEventListener("click", function () { show("home"); });
+  $("batchAllBtn").addEventListener("click", function () {
+    batch.items.forEach(function (it) { it.checked = !!it.selected; }); renderBatch(); });
+  $("batchNoneBtn").addEventListener("click", function () {
+    batch.items.forEach(function (it) { it.checked = false; }); renderBatch(); });
+  Array.prototype.forEach.call($("batchBuySell").querySelectorAll("[data-bbs]"),
+    function (el) { el.addEventListener("click", function () {
+      batch.buySell = el.dataset.bbs;
+      batch.pct = batch.buySell === "buy" ? 80 : 100;
+      batch.items.forEach(function (it) {
+        if (it.selected && it.selected.marketPrice != null)
+          it.price = round2(it.selected.marketPrice * batch.pct / 100);
+      });
+      renderBatch(); }); });
+  Array.prototype.forEach.call($("batchDest").querySelectorAll("[data-bdest]"),
+    function (el) { el.addEventListener("click", function () {
+      batch.dest = el.dataset.bdest; renderBatch(); }); });
+  $("batchSaveBtn").addEventListener("click", async function () {
+    var chosen = batch.items.filter(function (it) { return it.checked && it.selected; });
+    if (!chosen.length) return;
+    if (!state.user) {
+      notice($("batchSaveMsg"),
+        "Create your profile first — your cards save to your profile.", "err");
+      show("home"); requireProfile(); return;
+    }
+    var btn = $("batchSaveBtn"); btn.disabled = true; btn.textContent = "Saving…";
+    try {
+      var mode = batch.buySell === "sell" ? "sell" : "buy";
+      var d = await api("/api/inventory", { method: "POST", body: JSON.stringify({
+        action: "deal", mode: mode, date: today(),
+        lines: chosen.map(function (it) {
+          var p = it.selected;
+          return { side: mode === "sell" ? "give" : "get",
+            card: { productId: p.id, game: it.identified.game, name: p.name,
+              set: p.set, number: p.number, variant: p.variant || "",
+              image: p.image, url: p.url, marketPrice: p.marketPrice },
+            quantity: 1, condition: it.condition,
+            pricePer: Number(it.price) || 0,
+            paidStatus: batch.buySell === "owned" ? "owned" : "paid",
+            collection: batch.dest };
+        }),
+      }) });
+      applyDashboard(d);
+      batch.items = []; batch.photos = [];
+      state.invFilter = batch.dest;
+      renderDashboard();
+      setMode("collection");
+      notice($("batchSaveMsg"), "", "");
+    } catch (e) {
+      notice($("batchSaveMsg"), e.message, "err");
+    } finally { btn.disabled = false; renderBatchTotalsOnly(); }
+  });
+
+  // Continuous camera: stays open, snap as many as you want.
+  var camStream = null;
+  async function openCamera() {
+    if (requireProfile()) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      $("batchCamInput").click(); return;
+    }
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" }, audio: false });
+      $("camVideo").srcObject = camStream;
+      $("camWrap").classList.remove("hidden");
+      renderBatchQueue();
+    } catch (e) {
+      // No camera permission here — the normal camera picker still works.
+      $("batchCamInput").click();
+    }
+  }
+  function closeCamera() {
+    if (camStream) camStream.getTracks().forEach(function (t) { t.stop(); });
+    camStream = null;
+    $("camWrap").classList.add("hidden");
+  }
+  $("contScanBtn").addEventListener("click", openCamera);
+  $("camSnapBtn").addEventListener("click", function () {
+    var v = $("camVideo");
+    if (!v.videoWidth) return;
+    var max = 1400;
+    var scale = Math.min(1, max / Math.max(v.videoWidth, v.videoHeight));
+    var canvas = document.createElement("canvas");
+    canvas.width = Math.round(v.videoWidth * scale);
+    canvas.height = Math.round(v.videoHeight * scale);
+    canvas.getContext("2d").drawImage(v, 0, 0, canvas.width, canvas.height);
+    queueBatchPhoto(canvas.toDataURL("image/jpeg", 0.8));
+    $("camSnapBtn").textContent = "✓ Got it — snap next";
+    setTimeout(function () { $("camSnapBtn").textContent = "📸 Snap"; }, 900);
+  });
+  $("camDoneBtn").addEventListener("click", function () {
+    closeCamera(); show("batch"); renderBatch();
+  });
+  var refreshTop = $("refreshPricesTopBtn");
+  if (refreshTop) refreshTop.addEventListener("click", function () { refreshAllPrices(); });
+
 
   setPaidStatus("paid");
   $("dDate").value = today();

@@ -132,4 +132,65 @@
       paintBtn();
     }, 0);
   }, true);
+
+  /* Add to Home Screen: Android/Chrome prompt + iOS instructions.
+     Hidden when already installed (standalone) or dismissed. */
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("/sw.js").catch(function () {});
+    });
+  }
+  var standalone = window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true;
+  var dismissed = false;
+  try { dismissed = localStorage.getItem("etc-install-dismissed") === "1"; } catch (e) {}
+  if (!standalone && !dismissed) {
+    var deferredPrompt = null;
+    var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var bar = el("div", "etc-install");
+    bar.innerHTML =
+      '<img src="/img/icon-192.png" alt="">' +
+      '<span class="t"><b>Add Elite Trading Club to your home screen</b>' +
+      "<span>Open it like an app — scan faster at shows.</span></span>" +
+      '<button type="button" class="go">Add</button>' +
+      '<button type="button" class="x" aria-label="Not now">×</button>';
+    var shown = false;
+    function showBar() {
+      if (shown) return; shown = true;
+      document.body.appendChild(bar);
+    }
+    bar.querySelector(".x").addEventListener("click", function () {
+      try { localStorage.setItem("etc-install-dismissed", "1"); } catch (e) {}
+      bar.remove();
+    });
+    bar.querySelector(".go").addEventListener("click", async function () {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        var choice = await deferredPrompt.userChoice.catch(function () { return null; });
+        deferredPrompt = null;
+        if (choice && choice.outcome === "accepted") bar.remove();
+        return;
+      }
+      // iOS has no install prompt: plain steps sheet.
+      var sheet = el("div", "etc-ios-sheet");
+      sheet.innerHTML = '<div class="card"><h2>Add to your home screen</h2>' +
+        "<p>Two taps in Safari:</p><ol>" +
+        "<li>Tap the <b>Share</b> button (square with an arrow up)</li>" +
+        "<li>Tap <b>Add to Home Screen</b>, then <b>Add</b></li></ol>" +
+        '<button type="button" class="go">Got it</button></div>';
+      sheet.querySelector(".go").addEventListener("click", function () { sheet.remove(); });
+      sheet.addEventListener("click", function (e) { if (e.target === sheet) sheet.remove(); });
+      document.body.appendChild(sheet);
+    });
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();
+      deferredPrompt = e;
+      showBar();
+    });
+    window.addEventListener("appinstalled", function () { bar.remove(); });
+    // iOS never fires beforeinstallprompt — show the button there anyway.
+    if (isIOS) setTimeout(showBar, 1200);
+  }
+
 })();

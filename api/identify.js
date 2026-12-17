@@ -23,6 +23,31 @@ const PROMPT = `Identify this trading card photo fast. Only Pokémon TCG and One
 Read name, collector number (Pokémon "125/197"; One Piece "OP01-024","ST10-005","P-001"), set, variant, and graded slab label (company + grade) if present.
 Only report text you can read or are confident about; never guess a number. If not a Pokémon/One Piece card, game="other" or "unknown".`;
 
+const CARD_PROPS = {
+  game: { type: "string", enum: ["pokemon", "onepiece", "other", "unknown"] },
+  name: { type: "string", description: "Card name exactly as printed" },
+  number: { type: "string", description: "Collector number as printed. Empty if unreadable." },
+  set: { type: "string", description: "Set name or code if visible/confident. Empty if unsure." },
+  variant: { type: "string", description: "Full Art, Alternate Art, Reverse Holo, Manga, 1st Edition, Regional Finalist, etc. Empty if none." },
+  language: { type: "string" },
+  graded: { type: "string", description: "If in a graded slab, e.g. 'PSA 10'. Empty if raw." },
+  confidence: { type: "number", description: "0 to 1" },
+  notes: { type: "string" },
+  position: { type: "string", description: "Where in the photo: top-left, top row 2nd, bottom-right, etc. Empty for single card." },
+};
+const MULTI_SCHEMA = {
+  type: "object",
+  properties: { cards: { type: "array", items: {
+    type: "object", properties: CARD_PROPS,
+    required: ["game","name","number","set","variant","language","graded","confidence","notes","position"],
+  } } },
+  required: ["cards"],
+};
+const MULTI_PROMPT = `Identify EVERY Pokémon TCG or One Piece Card Game card visible in this photo — there may be 2 to 12 cards laid out together, or one card.
+List each distinct physical card once, in reading order (top-left to bottom-right), with its position in the photo.
+For each: name, collector number (Pokémon "125/197"; One Piece "OP01-024","ST10-005","P-001"), set, variant, graded slab label if present, confidence.
+Only report text you can read or are confident about; never guess a number — leave it empty. Skip non-card objects. If no cards, return an empty list.`;
+
 const MODELS = (process.env.GEMINI_MODEL
   ? [process.env.GEMINI_MODEL]
   : ["gemini-3.5-flash-lite", "gemini-3.5-flash"]);
@@ -32,21 +57,33 @@ module.exports = async (req, res) => {
   let body = req.body;
   if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = {}; } }
   const image = body && body.image;
+  const multi = !!(body && body.multi);
   if (typeof image !== "string" || !/^data:image\/(jpeg|png|webp);base64,/.test(image))
     return send(res, 400, { error: "Send a JPEG, PNG or WebP photo." });
-  if (image.length > 4_000_000) return send(res, 413, { error: "Photo is too large. Try again." });
+  if (image.length > 6_000_000) return send(res, 413, { error: "Photo is too large. Try again." });
 
   const key = process.env.GEMINI_API_KEY;
-  if (!key) return send(res, 200, { card: null, code: "needs_setup",
+  if (!key) return send(res, 200, { card: null, cards: [], code: "needs_setup",
     error: "Photo recognition isn't switched on yet." });
 
   const started = Date.now();
   let lastErr = null;
   for (const model of MODELS) {
     try {
+      if (multi) {
+        const out = await viaGemini(key, image, model, 30000, true);
+        const cards = (Array.isArray(out.cards) ? out.cards : [])
+          .filter((c) => c && c.name && c.game !== "other" && c.game !== "unknown")
+          .slice(0, 12)
+          .map((c) => { const queries = buildQueries(c);
+            return { ...c, query: queries[0] || "", queries }; });
+        return send(res, 200, { cards, card: cards[0] || null,
+          model, ms: Date.now() - started });
+      }
       const card = await viaGemini(key, image, model, 14000);
       const queries = buildQueries(card);
-      return send(res, 200, { card, query: queries[0] || "", queries,
+      return send(res, 200, { card, cards: card && card.name ? [card] : [],
+        query: queries[0] || "", queries,
         model, ms: Date.now() - started });
     } catch (e) {
       lastErr = e;
@@ -56,7 +93,7 @@ module.exports = async (req, res) => {
   }
   const msg = String((lastErr && lastErr.message) || lastErr || "");
   const needsSetup = /API key not valid|invalid api key/i.test(msg);
-  return send(res, 200, { card: null, code: needsSetup ? "needs_setup" : "failed",
+  return send(res, 200, { card: null, cards: [], code: needsSetup ? "needs_setup" : "failed",
     ms: Date.now() - started,
     detail: msg.slice(0,200), error: needsSetup ? "Photo recognition isn't switched on yet."
       : "Couldn't read the card quickly — type the name/number below." });
@@ -75,19 +112,20 @@ function buildQueries(card) {
   return out.slice(0, 5);
 }
 
-async function viaGemini(key, image, model, timeoutMs) {
+async function viaGemini(key, image, model, timeoutMs, multi) {
   const m = image.match(/^data:(image\/[a-z]+);base64,(.*)$/);
   const r = await fetchWithTimeout(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
     { method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: PROMPT }] },
+        systemInstruction: { parts: [{ text: multi ? MULTI_PROMPT : PROMPT }] },
         contents: [{ role: "user", parts: [
-          { text: "Identify this card." },
+          { text: multi ? "Identify every card in this photo." : "Identify this card." },
           { inline_data: { mime_type: m[1], data: m[2] } }] }],
-        generationConfig: { temperature: 0, maxOutputTokens: 300,
-          responseMimeType: "application/json", responseSchema: SCHEMA },
+        generationConfig: { temperature: 0, maxOutputTokens: multi ? 1600 : 300,
+          responseMimeType: "application/json",
+          responseSchema: multi ? MULTI_SCHEMA : SCHEMA },
       }) },
     timeoutMs);
   const data = await r.json().catch(() => ({}));

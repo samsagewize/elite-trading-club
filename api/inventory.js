@@ -92,6 +92,7 @@ function cleanCard(raw) {
 function collectionOf(v, binders) {
   const s = str(v, 40);
   if (s === "stash") return "stash";
+  if (s === "hidden") return "hidden";
   if (s && s !== "inventory" && Array.isArray(binders) &&
       binders.some((b) => b.id === s)) return s;
   return "inventory";
@@ -117,7 +118,7 @@ function summarize(data) {
   const byCollection = {};
   const bucket = (key) => byCollection[key] ||
     (byCollection[key] = { units: 0, marketValue: 0, costBasis: 0 });
-  bucket("inventory"); bucket("stash");
+  bucket("inventory"); bucket("stash"); bucket("hidden");
   for (const b of data.binders || []) bucket(b.id);
   const movers = [];
   for (const it of items) {

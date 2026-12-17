@@ -12,7 +12,7 @@
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/styles.css?v=8">
   <link rel="stylesheet" href="/retro.css?v=2">
-  <link rel="stylesheet" href="/elite.css?v=2">
+  <link rel="stylesheet" href="/elite.css?v=3">
   <script>try{if(localStorage.getItem("etc-retro")==="1")document.documentElement.classList.add("retro-early")}catch(e){}</script>
   <style>
     /* DeckTradr-style vendor POS, in the site's own language. One step per screen. */
@@ -247,6 +247,37 @@
     .sheet-links{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}
     details.more-sec{margin-top:10px;border-top:1px solid rgba(255,255,255,.07)}
     details.more-sec summary{padding:13px 2px;font-weight:800;cursor:pointer;font-size:.98rem}
+
+    .steps-hint{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px}
+    .steps-hint span{flex:1;min-width:70px;text-align:center;font-size:.72rem;font-weight:750;color:var(--muted);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:7px 4px}
+    .steps-hint b{display:block;color:var(--gold);font-size:.95rem}
+    .batch-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+    .batch-btns button,.batch-btns label{min-height:56px;border-radius:14px;border:1px solid var(--gold);background:transparent;color:var(--gold);font:inherit;font-weight:800;font-size:.92rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px 6px;text-align:center;-webkit-tap-highlight-color:transparent}
+    .batch-btns small{font-weight:550;color:var(--muted);font-size:.72rem}
+    .queue{display:flex;gap:8px;overflow-x:auto;padding:8px 0;scrollbar-width:none}
+    .queue::-webkit-scrollbar{display:none}
+    .queue .q{flex:0 0 auto;width:64px;text-align:center;font-size:.68rem;color:var(--muted);font-weight:700}
+    .queue .q img{width:64px;height:64px;object-fit:cover;border-radius:10px;background:#1c1c22;display:block}
+    .batch-row{display:grid;grid-template-columns:34px 44px 1fr auto;gap:9px;align-items:center;padding:9px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:#14141a;margin-top:8px}
+    .batch-row.off{opacity:.45}
+    .batch-row img{width:44px;height:62px;object-fit:cover;border-radius:5px;background:#1c1c22}
+    .batch-row .nm{font-weight:750;font-size:.94rem;line-height:1.25;overflow-wrap:anywhere}
+    .batch-row .meta{color:var(--muted);font-size:.76rem;margin-top:2px;overflow-wrap:anywhere}
+    .batch-row .chk{width:30px;height:30px;border-radius:9px;border:2px solid rgba(255,255,255,.3);background:transparent;color:transparent;font-size:1rem;font-weight:900;cursor:pointer;padding:0}
+    .batch-row .chk.on{background:var(--gold);border-color:var(--gold);color:var(--gold-ink)}
+    .batch-row .price{width:86px;min-height:44px;padding:0 8px;border-radius:10px;text-align:right;border:1px solid rgba(255,255,255,.16);background:#0f0f14;color:var(--text);font:inherit;font-size:16px;font-weight:800}
+    .batch-row .fix{grid-column:2/5;display:grid;gap:6px}
+    .batch-row .fix button{display:flex;gap:9px;align-items:center;text-align:left;padding:7px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:#101016;color:var(--text);font:inherit;cursor:pointer}
+    .batch-row .fix button.sel{border-color:var(--gold)}
+    .batch-row .fix img{width:32px;height:45px}
+    .row-btns{display:flex;gap:14px;flex-wrap:wrap;margin-top:5px}
+    .cam-wrap{position:fixed;inset:0;z-index:9600;background:#000;display:flex;flex-direction:column}
+    .cam-wrap.hidden{display:none!important}
+    .cam-wrap video{flex:1;width:100%;object-fit:cover;min-height:0}
+    .cam-bar{padding:12px 16px calc(14px + env(safe-area-inset-bottom));background:#0b0b0f}
+    .cam-bar .row{display:flex;gap:10px;align-items:center}
+    .cam-snap{flex:1;min-height:60px;border-radius:999px;border:0;background:var(--gold);color:var(--gold-ink);font:inherit;font-weight:900;font-size:1.05rem;cursor:pointer}
+    .cam-done{min-height:60px;padding:0 22px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:inherit;font-weight:800;cursor:pointer}
   </style>
 </head>
 <body>
@@ -302,7 +333,17 @@
         <input id="photoInput" type="file" accept="image/*" capture="environment" hidden>
         <label class="text-btn" for="uploadInput"><span>or upload a photo</span></label>
         <input id="uploadInput" type="file" accept="image/*" hidden>
-        <p class="hint center">Fill the frame and avoid glare. Scan as many as the deal needs.</p>
+        <p class="hint center">Fill the frame and avoid glare. One card, or many at once below.</p>
+        <div class="steps-hint" aria-label="How it works">
+          <span><b>1</b>Take a photo</span><span><b>2</b>Tap your card</span>
+          <span><b>3</b>Bought or sold?</span><span><b>4</b>Save</span>
+        </div>
+        <div class="batch-btns">
+          <label for="batchInput">📸 Photo of many cards<small>lay out up to 10, one photo</small></label>
+          <button type="button" id="contScanBtn">Keep scanning<small>camera stays open, snap snap snap</small></button>
+        </div>
+        <input id="batchInput" type="file" accept="image/*" multiple hidden>
+        <input id="batchCamInput" type="file" accept="image/*" capture="environment" hidden>
       </div>
 
       <div id="photoPreview"></div>
@@ -405,6 +446,51 @@
     </section>
 
     <!-- DEAL · CART + CHECKOUT -->
+
+    <section class="screen hidden" id="screen-batch">
+      <button type="button" class="back" id="batchBackBtn">‹ Back to scan</button>
+      <div class="step-label">Step 2 · Check your cards</div>
+      <h1 class="search-title">Did we get them right?</h1>
+      <p class="hint">Tap <b>Fix</b> on any card that looks wrong. Untick cards you don't want.</p>
+      <div class="queue" id="batchQueue"></div>
+      <div id="batchMsg" role="status" aria-live="polite"></div>
+      <div class="row-btns">
+        <button type="button" class="btn ghost" id="batchAllBtn">Tick all</button>
+        <button type="button" class="btn ghost" id="batchNoneBtn">Untick all</button>
+        <button type="button" class="btn ghost" id="batchMoreBtn">＋ Add more photos</button>
+      </div>
+      <div id="batchList"></div>
+      <div class="step-label">Step 3 · What did you do with these cards?</div>
+      <div class="seg" id="batchBuySell" role="radiogroup" aria-label="Bought or sold">
+        <button type="button" data-bbs="buy" role="radio" aria-checked="true">I bought them</button>
+        <button type="button" data-bbs="sell" role="radio" aria-checked="false">I sold them</button>
+        <button type="button" data-bbs="owned" role="radio" aria-checked="false">Already mine</button>
+      </div>
+      <p class="hint" id="batchDestLabel">Where do they go?</p>
+      <div class="seg" id="batchDest" role="radiogroup" aria-label="Where do they go">
+        <button type="button" data-bdest="inventory" role="radio" aria-checked="true">My inventory</button>
+        <button type="button" data-bdest="stash" role="radio" aria-checked="false">Show stash</button>
+        <button type="button" data-bdest="hidden" role="radio" aria-checked="false">Hide them</button>
+      </div>
+      <p class="hint">Price for all ticked cards — tap a % of market, or type each price above.</p>
+      <div class="presets" id="batchPct"></div>
+      <div class="totals" id="batchTotals"></div>
+      <div class="step-label">Step 4 · Save</div>
+      <button class="ig-btn continue" id="batchSaveBtn" type="button">Save all cards</button>
+      <div id="batchSaveMsg" role="status" aria-live="polite"></div>
+    </section>
+    <div class="cam-wrap hidden" id="camWrap" role="dialog" aria-modal="true" aria-label="Keep scanning">
+      <video id="camVideo" playsinline autoplay muted></video>
+      <div class="cam-bar">
+        <p class="hint" style="color:#fff;margin:0 0 8px">Step 1 · Snap each card — or lay out many cards and snap once. <span id="camCount"></span></p>
+        <div class="queue" id="camQueue"></div>
+        <div class="row">
+          <button type="button" class="cam-snap" id="camSnapBtn">📸 Snap</button>
+          <button type="button" class="cam-done" id="camDoneBtn">Done ›</button>
+        </div>
+      </div>
+    </div>
+
     <section class="screen hidden" id="screen-deal">
       <button type="button" class="back" id="dealBackBtn">‹ Scan more cards</button>
       <h1 class="search-title" id="dealTitle">The deal</h1>
@@ -488,7 +574,9 @@
         <p class="hint">Log in to see your cards.</p>
         <button class="ig-btn continue" id="dashLoginBtn" type="button">Log in</button>
       </div>
+      <p class="hint">Your cards and what they are worth. Tap a card to change anything.</p>
       <div id="tiles"></div>
+      <button type="button" class="ghost-btn ghost-wide" id="refreshPricesTopBtn">↻ Update prices</button>
       <div class="inv-tools hidden" id="invTools">
         <input id="invSearch" type="search" inputmode="search" placeholder="Search your cards…" aria-label="Search your cards">
         <div class="filter-row" id="invFilters" role="radiogroup" aria-label="Filter inventory"></div>
@@ -497,10 +585,10 @@
       <p class="hint" id="invHint">Tap a card to edit condition, paid, your selling price, quantity or binder.</p>
 
       <details class="more-sec" id="moreSec">
-        <summary>More — wishlist, binders, ledger</summary>
+        <summary>More — want list, groups, past deals</summary>
         <div id="movers"></div>
         <section class="block">
-          <h2 class="block-title">New binder</h2>
+          <h2 class="block-title">New group (binder)</h2>
           <div class="binder-row">
             <input id="newBinderName" type="text" placeholder="Showcase, slabs, bulk…">
             <button class="ghost-btn" id="newBinderBtn" type="button">Create</button>
@@ -508,11 +596,11 @@
           <div id="binderMsg" role="status" aria-live="polite"></div>
         </section>
         <section class="block">
-          <h2 class="block-title">Wishlist</h2>
+          <h2 class="block-title">Want list</h2>
           <div id="wishlistList"></div>
         </section>
         <section class="block">
-          <h2 class="block-title">Deals &amp; ledger</h2>
+          <h2 class="block-title">Past deals</h2>
           <div id="transactions"></div>
         </section>
         <button type="button" class="text-btn" id="refreshAllBtn" style="border:0;background:transparent;font:inherit;font-weight:700;padding:10px 0">Refresh all market prices</button>
@@ -591,8 +679,8 @@
     <a href="https://www.instagram.com/elitetrading.club/" target="_blank" rel="noopener noreferrer">Instagram @elitetrading.club</a>
   </footer>
 
-  <script src="/inventory.js?v=10" defer></script>
+  <script src="/inventory.js?v=11" defer></script>
   <script src="/retro.js?v=2" defer></script>
-  <script src="/elite.js?v=2" defer></script>
+  <script src="/elite.js?v=3" defer></script>
 </body>
 </html>
