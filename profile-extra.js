@@ -43,9 +43,7 @@
       : '<img src="/img/ghost.png" alt="">';
   }
   function refCode(user) {
-    var slug = String(user.name || user.email || "member")
-      .toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 12) || "member";
-    return "ETC-" + slug.toUpperCase();
+    return "ETC-" + String(user.id || "").slice(0, 6).toUpperCase();
   }
 
   async function render() {
@@ -65,7 +63,7 @@
     var cardCount = items.reduce(function (n, i) { return n + (i.quantity || 0); }, 0);
     var tier = user.tier || { name: "Bronze" };
     var code = refCode(user);
-    var link = location.origin + "/profile?ref=" + encodeURIComponent(code);
+    var link = location.origin + "/profile?ref=" + encodeURIComponent(user.id || "");
 
     var badges = [
       ["First card logged", entries.length >= 1],
@@ -107,7 +105,7 @@
       '<section class="reward-card" id="refer" aria-label="Refer a trader">' +
         "<h2>Refer a trader</h2>" +
         '<p class="hint">Share your link. Your code is <b>' + esc(code) +
-        "</b> — referral points are added when the club verifies a new member.</p>" +
+        "</b> — you earn +25 points (pending verification) when a new member joins with your link.</p>" +
         '<div class="ref-row"><input id="refLink" type="text" readonly value="' +
           esc(link) + '" aria-label="Your referral link">' +
           '<button type="button" id="refCopy">Copy link</button></div>' +

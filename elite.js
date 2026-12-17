@@ -11,6 +11,21 @@
   }
   window.ETC_THEME = { get: theme, set: setTheme };
 
+  /* Remember who referred this visitor, on any page. */
+  try {
+    var refParam = new URLSearchParams(location.search).get("ref");
+    if (refParam) localStorage.setItem("etc_referred_by", refParam.slice(0, 40));
+  } catch (e) {}
+
+  /* Points pill updater — called after a save awards pending points. */
+  window.etcPoints = function (pts) {
+    if (!pts) return;
+    document.querySelectorAll("[data-elite-points]").forEach(function (n) {
+      n.textContent = (pts.pointsVerified || 0) + " pts" +
+        ((pts.pointsPending || 0) ? " · " + pts.pointsPending + " pending" : "");
+    });
+  };
+
   function el(tag, cls, html) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -29,8 +44,9 @@
   fetch("/api/auth").then(function (r) { return r.ok ? r.json() : null; })
     .then(function (d) {
       var u = d && d.user;
-      document.querySelectorAll("[data-elite-points]").forEach(function (n) {
-        n.textContent = u ? (u.pointsVerified || 0) + " pts" : "Join free";
+      if (u) window.etcPoints(u);
+      else document.querySelectorAll("[data-elite-points]").forEach(function (n) {
+        n.textContent = "Join free";
       });
     }).catch(function () {});
 

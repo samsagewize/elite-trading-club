@@ -28,6 +28,7 @@ const { send, fetchWithTimeout, cleanQuery } = require("./_lib");
 const auth = require("./_auth");
 const store = require("./_store");
 const supabase = require("./_supabase");
+const rewards = require("./_rewards");
 
 const CONDITIONS = [
   "Raw", "Near Mint", "Lightly Played", "Moderately Played",
@@ -300,6 +301,7 @@ function cleanLine(raw, binders) {
     paidStatus: paidStatusOf(l.paidStatus),
     askPrice: money(l.askPrice, null),
     notes: str(l.notes, 200),
+    hasPhoto: !!l.hasPhoto,
     collection: collectionOf(l.collection, binders),
     extraCost: 0,
   };
@@ -361,6 +363,29 @@ async function popular(req, res) {
     return send(res, 200, { popular: top, recent }, 60);
   } catch (e) {
     return send(res, 200, { popular: [], recent: [] });
+  }
+}
+
+
+// Award pending points for a buy/sell/deal/batch save. Never blocks the
+// save itself: inventory is already stored, points are best-effort and
+// idempotent via the client's saveId (retry/re-save = no double count).
+async function awardPoints(user, lines, body, fallbackId, date) {
+  try {
+    const r = await rewards.awardInventorySave(user, lines, {
+      saveId: str(body && body.saveId, 80) || fallbackId || "",
+      date,
+    });
+    await rewards.retallyUser(user);
+    await auth.saveUser(user);
+    return {
+      awarded: r.awarded, entries: r.created,
+      pointsPending: user.pointsPending || 0,
+      pointsVerified: user.pointsVerified || 0,
+    };
+  } catch (e) {
+    console.error("points award failed", e && e.message);
+    return null;
   }
 }
 
@@ -525,7 +550,7 @@ module.exports = async (req, res) => {
       const line = cleanLine({
         side: action === "buy" ? "get" : "give",
         card: b.card, quantity: b.quantity, condition: b.condition,
-        pricePer: b.pricePer, collection: b.collection,
+        pricePer: b.pricePer, collection: b.collection, hasPhoto: !!b.hasPhoto,
       }, data.binders);
       if (!line) return send(res, 400, { error: "Check the card, quantity and price per card." });
       line.extraCost = round2(money(b.fees, 0) + money(b.shipping, 0));
@@ -538,7 +563,8 @@ module.exports = async (req, res) => {
       txn.shipping = money(b.shipping, 0);
       data.transactions.unshift(txn);
       await saveData(user.id, data);
-      return send(res, 200, payload(data, { transaction: txn }));
+      const points = await awardPoints(user, [line], b, txn.id, ctx.date);
+      return send(res, 200, payload(data, { transaction: txn, points }));
     }
 
     if (action === "deal") {
@@ -592,6 +618,7 @@ module.exports = async (req, res) => {
       }
       data.transactions = [...txns, ...data.transactions];
       await saveData(user.id, data);
+      const points = await awardPoints(user, lines, b, ctx.dealId, ctx.date);
       const getTotal = round2(lines.filter((l) => l.side === "get")
         .reduce((s, l) => s + l.qty * l.pricePer, 0));
       const giveTotal = round2(lines.filter((l) => l.side === "give")
@@ -600,6 +627,7 @@ module.exports = async (req, res) => {
         deal: { id: ctx.dealId, mode, getTotal, giveTotal, cashToYou,
                 fees: money(b.fees, 0), shipping: money(b.shipping, 0),
                 transactions: txns },
+        points,
       }));
     }
 

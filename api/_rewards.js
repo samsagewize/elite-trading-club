@@ -4,8 +4,8 @@ const blob = require("@vercel/blob");
 const store = require("./_store");
 
 const GAMES = { pokemon: "Pokémon", onepiece: "One Piece" };
-const TYPES = { bought: "Bought from us", sold: "Sold to us" };
-const POINTS = { perCard: 10, bonus: 5, first: 50 };
+const TYPES = { bought: "Bought from us", sold: "Sold to us", referral: "Referral" };
+const POINTS = { perCard: 10, bonus: 5, first: 50, referral: 25 };
 
 function pointsOf(e) {
   if (!e || e.status === "rejected") return 0;
@@ -71,6 +71,8 @@ function publicEntry(e) {
     firstBonus: e.firstBonus || 0,
     totalPoints: pointsOf({ ...e, status: "pending" }),
     status: e.status,
+    source: e.source || "",
+    quantity: e.quantity || 1,
     createdAt: e.createdAt,
     reviewedAt: e.reviewedAt || null,
   };
@@ -205,6 +207,105 @@ async function createEntry(user, body) {
   return { entry };
 }
 
+// ---- Points from the scan / add-to-inventory flow ----
+// Every card saved through inventory buy/sell/deal/batch earns the same
+// rules as a logged card: +10 per card, +5 per card when it came from a
+// photo scan, +50 on the member's very first entry. Pending verification.
+// Idempotent: entry ids are derived from the client's saveId, so a retry
+// or re-save of the same save never double-counts. Edits/moves award 0
+// (they never call this).
+function deterministicId(parts) {
+  return crypto.createHash("sha256").update(parts.join("|"))
+    .digest("hex").slice(0, 24);
+}
+
+async function awardInventorySave(user, lines, opts) {
+  const o = opts || {};
+  const saveId = trim(o.saveId, 80);
+  const date = parseDate(o.date) || new Date().toISOString().slice(0, 10);
+  user.entryIds = user.entryIds || [];
+  let isFirst = user.entryIds.length === 0;
+  let awarded = 0, created = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    const qty = Math.max(1, Math.min(100, Math.floor(Number(l.qty != null ? l.qty : l.quantity) || 1)));
+    const id = saveId
+      ? deterministicId([user.id, "inv", saveId, String(i)])
+      : crypto.randomBytes(12).toString("hex");
+    if (saveId && (await readEntry(id))) continue; // retry of same save
+    const bonus = l.hasPhoto ? POINTS.bonus * qty : 0;
+    const firstBonus = isFirst ? POINTS.first : 0;
+    const entry = {
+      id,
+      userId: user.id,
+      email: user.email,
+      type: l.side === "give" ? "sold" : "bought",
+      game: l.card && l.card.game === "onepiece" ? "onepiece" : "pokemon",
+      cardName: trim(l.card && l.card.name, 120) || "Card",
+      set: trim(l.card && l.card.set, 80),
+      number: trim(l.card && l.card.number, 40),
+      condition: trim(l.condition, 60),
+      price: parsePrice(l.pricePer) || 0,
+      date,
+      ref: saveId ? "inventory:" + saveId : "inventory",
+      productId: l.card && l.card.productId ? String(l.card.productId).slice(0, 20) : null,
+      hasPhoto: false, // scan photo is not stored; bonus is for scanning
+      source: l.hasPhoto ? "scan" : "inventory",
+      quantity: qty,
+      points: POINTS.perCard * qty,
+      bonus,
+      firstBonus,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    };
+    await saveEntry(entry);
+    if (!user.entryIds.includes(id)) user.entryIds.push(id);
+    awarded += entry.points + entry.bonus + entry.firstBonus;
+    created += 1;
+    isFirst = false;
+  }
+  return { awarded, created };
+}
+
+// Referral: +25 pending to the referrer when a referred member creates a
+// profile. Once per referred account (deterministic id), no self-referral
+// (caller checks), capped, and still pending club verification.
+const REFERRAL_CAP = 50;
+async function awardReferral(referrer, newUser) {
+  if (!referrer || !newUser || referrer.id === newUser.id) return { awarded: 0 };
+  const id = deterministicId([referrer.id, "referral", newUser.id]);
+  if (await readEntry(id)) return { awarded: 0 };
+  referrer.entryIds = referrer.entryIds || [];
+  const existing = await listEntries(referrer.entryIds);
+  if (existing.filter((e) => e.type === "referral").length >= REFERRAL_CAP) {
+    return { awarded: 0, capped: true };
+  }
+  const entry = {
+    id,
+    userId: referrer.id,
+    email: referrer.email,
+    type: "referral",
+    game: "",
+    cardName: "Referral — new member joined",
+    set: "", number: "", condition: "",
+    price: 0,
+    date: new Date().toISOString().slice(0, 10),
+    ref: "referral:" + newUser.id,
+    productId: null,
+    hasPhoto: false,
+    source: "referral",
+    quantity: 1,
+    points: POINTS.referral,
+    bonus: 0,
+    firstBonus: 0,
+    status: "pending",
+    createdAt: new Date().toISOString(),
+  };
+  await saveEntry(entry);
+  if (!referrer.entryIds.includes(id)) referrer.entryIds.push(id);
+  return { awarded: POINTS.referral, created: 1 };
+}
+
 async function retallyUser(user) {
   const entries = await listEntries(user.entryIds || []);
   const t = tally(entries);
@@ -225,6 +326,8 @@ module.exports = {
   listAllEntries,
   publicEntry,
   createEntry,
+  awardInventorySave,
+  awardReferral,
   retallyUser,
   getPhoto,
   photoPath,

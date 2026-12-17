@@ -126,6 +126,7 @@
         method: "POST",
         body: JSON.stringify({
           name: $("regName").value,
+          referredBy: (() => { try { return localStorage.getItem("etc_referred_by") || ""; } catch { return ""; } })(),
           email: $("regEmail").value,
           password: $("regPass").value,
         }),

@@ -1,6 +1,7 @@
 // POST /api/auth?action=register|login|logout   GET /api/auth  (current user)
 const { send } = require("./_lib");
 const auth = require("./_auth");
+const rewards = require("./_rewards");
 
 function readBody(req) {
   let b = req.body;
@@ -45,6 +46,23 @@ module.exports = async (req, res) => {
     try {
       const result = await auth.createUser({ email, password, name });
       if (result.error) return send(res, result.status || 400, { error: result.error });
+      // Referral: +25 pending points to the referrer, once per new
+      // profile, no self-referral, capped + pending club verification.
+      try {
+        const refId = String(b.referredBy || "").trim().toLowerCase();
+        if (/^[a-f0-9]{24}$/.test(refId) && refId !== result.user.id) {
+          const referrer = await auth.readUser(refId);
+          if (referrer) {
+            result.user.referredBy = refId;
+            await auth.saveUser(result.user);
+            const r = await rewards.awardReferral(referrer, result.user);
+            if (r.awarded) {
+              await rewards.retallyUser(referrer);
+              await auth.saveUser(referrer);
+            }
+          }
+        }
+      } catch (e) { console.error("referral award failed", e && e.message); }
       auth.setSession(res, result.user);
       return send(res, 200, { ok: true, user: auth.publicUser(result.user) });
     } catch (e) {

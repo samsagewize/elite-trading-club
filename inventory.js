@@ -81,6 +81,30 @@
     return data;
   }
   function today() { return new Date().toISOString().slice(0, 10); }
+  // One saveId per save attempt, reused if the save is retried after an
+  // error so points never double-count; cleared once the save lands.
+  var saveIds = {};
+  function saveIdFor(key) {
+    if (!saveIds[key]) {
+      saveIds[key] = (window.crypto && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+    }
+    return saveIds[key];
+  }
+  function pointsNote(d) {
+    var pts = d && d.points;
+    if (!pts) return "";
+    if (window.etcPoints) window.etcPoints(pts);
+    if (state.user) {
+      state.user.pointsPending = pts.pointsPending;
+      state.user.pointsVerified = pts.pointsVerified;
+    }
+    return pts.awarded > 0 ? " +" + pts.awarded + " pts pending" : "";
+  }
+  function referredBy() {
+    try { return localStorage.getItem("etc_referred_by") || ""; } catch (e) { return ""; }
+  }
   function binderName(id) {
     if (id === "stash") return "Show stash";
     if (id === "hidden") return "Hidden";
@@ -195,7 +219,8 @@
     try {
       var d = await api("/api/auth?action=" + action, {
         method: "POST",
-        body: JSON.stringify({ email: email, password: password, name: name }),
+        body: JSON.stringify({ email: email, password: password, name: name,
+          referredBy: action === "register" ? referredBy() : "" }),
       });
       state.user = d.user;
       notice($("authMsg"), "");
@@ -1117,6 +1142,7 @@
       paidStatus: state.paidStatus,
       askPrice: askPriceVal(),
       quantity: Math.max(1, Math.floor(Number($("fQty").value) || 1)),
+      hasPhoto: !!state.identified,
       pricePer: round2(price),
       market: state.estimate != null ? state.estimate : p.marketPrice,
     };
@@ -1129,7 +1155,7 @@
         (l.card.variant || "") === (line.card.variant || "") &&
         l.pricePer === line.pricePer;
     });
-    if (dupe) dupe.quantity += line.quantity;
+    if (dupe) { dupe.quantity += line.quantity; dupe.hasPhoto = dupe.hasPhoto || line.hasPhoto; }
     else state.deal.push(line);
     renderDealBar();
   }
@@ -1201,9 +1227,11 @@
         method: "POST",
         body: JSON.stringify({
           action: "deal", mode: selling ? "sell" : "buy",
+          saveId: saveIdFor("quick"),
           lines: [{
             side: selling ? "give" : "get", card: line.card, quantity: line.quantity,
             condition: line.condition, pricePer: line.pricePer,
+            hasPhoto: !!line.hasPhoto,
             paidStatus: line.paidStatus, askPrice: line.askPrice,
             collection: state.dest,
           }],
@@ -1212,6 +1240,8 @@
         }),
       });
       applyDashboard(d);
+      saveIds.quick = null;
+      var ptsNote = pointsNote(d);
       var addedName = line.card.name;
       state.selected = null; state.matches = []; state.identified = null;
       $("manualQuery").value = "";
@@ -1221,10 +1251,10 @@
       state.invFilter = state.dest;
       renderDashboard();
       show("dash");
-      $("invHint").textContent = selling
+      $("invHint").textContent = (selling
         ? "Sold " + addedName + " — dashboard updated with your profit/markdown."
         : "Added " + addedName + " to " + binderName(state.dest) +
-          ". Tap it to edit paid, condition or your selling price.";
+          ". Tap it to edit paid, condition or your selling price.") + ptsNote;
     } catch (e) {
       notice($("logMsg"), e.message, "err");
     } finally {
@@ -1388,10 +1418,12 @@
         body: JSON.stringify({
           action: "deal",
           mode: state.mode === "collection" ? "buy" : state.mode,
+          saveId: saveIdFor("deal"),
           lines: state.deal.map(function (l) {
             return {
               side: l.side, card: l.card, quantity: l.quantity,
               condition: l.condition, pricePer: l.pricePer,
+              hasPhoto: !!l.hasPhoto,
               collection: l.side === "get" ? state.dest : state.source,
             };
           }),
@@ -1403,7 +1435,8 @@
         }),
       });
       applyDashboard(d);
-      renderDone(d.deal);
+      saveIds.deal = null;
+      renderDone(d.deal, d);
       state.deal = [];
       $("dFees").value = 0; $("dShip").value = 0; $("dNote").value = "";
       notice($("dealMsg"), "");
@@ -1428,7 +1461,7 @@
       tile("Realized profit", signed(s.realizedProfit), cls(s.realizedProfit)) +
       tile("ROI", s.roiPct == null ? "—" : (s.roiPct > 0 ? "+" : "") + s.roiPct.toFixed(1) + "%", cls(s.roiPct));
   }
-  function renderDone(deal) {
+  function renderDone(deal, resp) {
     var profit = 0, profitKnown = false;
     (deal.transactions || []).forEach(function (t) {
       if (typeof t.profit === "number") { profit += t.profit; profitKnown = true; }
@@ -1448,7 +1481,10 @@
           ? money(deal.cashToYou) + " to you"
           : money(Math.abs(deal.cashToYou)) + " from you")
       : "";
+    var ptsNote = pointsNote(resp);
     $("doneRecap").innerHTML = '<div class="recap">' + lines + cashLine +
+      (ptsNote ? '<div style="margin-top:6px"><strong>' + esc(ptsNote.trim()) +
+        '</strong> — pending club verification</div>' : "") +
       (profitKnown && deal.mode !== "buy"
         ? '<div style="margin-top:6px">Deal profit <strong class="' + cls(profit) +
           '">' + signed(round2(profit)) + "</strong></div>" : "") + "</div>";
@@ -2128,24 +2164,30 @@
     try {
       var mode = batch.buySell === "sell" ? "sell" : "buy";
       var d = await api("/api/inventory", { method: "POST", body: JSON.stringify({
-        action: "deal", mode: mode, date: today(),
+        action: "deal", mode: mode, date: today(), saveId: saveIdFor("batch"),
         lines: chosen.map(function (it) {
           var p = it.selected;
           return { side: mode === "sell" ? "give" : "get",
             card: { productId: p.id, game: it.identified.game, name: p.name,
               set: p.set, number: p.number, variant: p.variant || "",
               image: p.image, url: p.url, marketPrice: p.marketPrice },
-            quantity: 1, condition: it.condition,
+            quantity: 1, condition: it.condition, hasPhoto: true,
             pricePer: Number(it.price) || 0,
             paidStatus: batch.buySell === "owned" ? "owned" : "paid",
             collection: batch.dest };
         }),
       }) });
       applyDashboard(d);
+      saveIds.batch = null;
+      var batchPts = pointsNote(d);
+      var batchCount = chosen.length;
       batch.items = []; batch.photos = [];
       state.invFilter = batch.dest;
       renderDashboard();
       setMode("collection");
+      $("invHint").textContent = "Saved " + batchCount +
+        (batchCount === 1 ? " card" : " cards") + " to " +
+        binderName(batch.dest) + "." + batchPts;
       notice($("batchSaveMsg"), "", "");
     } catch (e) {
       notice($("batchSaveMsg"), e.message, "err");
