@@ -607,6 +607,7 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
     <div class="sheet-wrap hidden" id="editSheet" role="dialog" aria-modal="true" aria-label="Edit card">
       <div class="sheet-back" id="editBack"></div>
       <div class="sheet">
+        <button type="button" class="ig-btn continue" id="editBackBtn" style="margin-bottom:12px">‹ Back</button>
         <div class="sheet-head">
           <img id="eImg" alt="">
           <div><div class="nm" id="eName"></div><div class="meta" id="eMeta"></div></div>
@@ -639,6 +640,7 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
           <div class="add-grid">
             <a class="btn ghost" id="eEbaySold" target="_blank" rel="noopener">▶ eBay SOLD prices</a>
             <a class="btn ghost" id="eEbayList" target="_blank" rel="noopener">▶ eBay listings</a>
+            <a class="btn ghost" id="eTcgGraded" target="_blank" rel="noopener">▶ TCGplayer listings</a>
           </div>
         </div>
         <div class="add-grid">
@@ -684,7 +686,7 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
     <a href="https://www.instagram.com/elitetrading.club/" target="_blank" rel="noopener noreferrer">Instagram @elitetrading.club</a>
   </footer>
 
-  <script src="/inventory.js?v=16" defer></script>
+  <script src="/inventory.js?v=17" defer></script>
   <script src="/elite.js?v=9" defer></script>
 </body>
 </html>

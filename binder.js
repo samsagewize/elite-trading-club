@@ -174,6 +174,7 @@
     sheet.setAttribute("role", "dialog");
     sheet.setAttribute("aria-label", e.name || "Card");
     var head = '<div class="card">' +
+      '<button type="button" class="binder-back" data-back>\u2039 Back to binder</button>' +
       (e.image ? '<img class="big" src="' + esc(e.image) + '" alt="">' : "") +
       "<h3>" + esc(e.name || "Card") + "</h3>" +
       '<p class="meta">' + esc([e.set, e.number, e.variant].filter(Boolean).join(" \u00b7 ")) + "</p>";
@@ -185,10 +186,10 @@
         row("Date", e.date) + row("Where it went", where);
       sheet.innerHTML = head + '<div class="binder-rows">' + rows + "</div>" +
         '<a class="go" href="/inventory">Open my inventory</a>' +
-        '<button type="button" class="alt">Back to binder</button></div>';
+        '<button type="button" class="alt" data-back>\u2039 Back to binder</button></div>';
       document.body.appendChild(sheet);
       sheet.addEventListener("click", function (ev) { if (ev.target === sheet) sheet.remove(); });
-      sheet.querySelector(".alt").addEventListener("click", function () { sheet.remove(); });
+      Array.prototype.forEach.call(sheet.querySelectorAll("[data-back]"), function (b) { b.addEventListener("click", function () { sheet.remove(); }); });
       return;
     }
     /* Tap a binder card -> edit right here, no leaving the binder. */
@@ -207,13 +208,16 @@
       (isGraded(e.condition)
         ? '<p class="bedit-label">' + esc(e.condition) + ' prices</p>' +
           '<p class="bedit-msg">No free ' + esc(e.condition.split(" ")[0]) +
-          ' price feed exists — check eBay, then type your value below.</p>' +
+          ' price feed exists — check eBay / TCGplayer, then type your value below.</p>' +
           '<a class="go" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?_nkw=' +
           encodeURIComponent([e.name, e.number, e.condition].filter(Boolean).join(" ")) +
           '&LH_Sold=1&LH_Complete=1">▶ eBay ' + esc(e.condition) + ' SOLD prices</a>' +
           '<a class="alt" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?_nkw=' +
           encodeURIComponent([e.name, e.number, e.condition].filter(Boolean).join(" ")) +
-          '&LH_BIN=1">▶ eBay ' + esc(e.condition) + ' listings</a>'
+          '&LH_BIN=1">▶ eBay ' + esc(e.condition) + ' listings</a>' +
+          '<a class="alt" target="_blank" rel="noopener" href="https://www.tcgplayer.com/search/all/product?q=' +
+          encodeURIComponent([e.name, e.number, e.condition].filter(Boolean).join(" ")) +
+          '">▶ TCGplayer ' + esc(e.condition) + ' listings</a>'
         : "") +
       '<p class="bedit-label">Condition / grade</p>' +
       '<div class="bedit-chips" role="group" aria-label="Condition or grade">' +
@@ -252,11 +256,11 @@
         }).join("") + "</div>" +
       '<p class="bedit-msg" role="status" aria-live="polite"></p>' +
       '<button type="button" class="go" id="bSave">Save changes</button>' +
-      '<button type="button" class="alt">Back to binder</button></div>';
+      '<button type="button" class="alt" data-back>\u2039 Back to binder</button></div>';
     document.body.appendChild(sheet);
     function close() { sheet.remove(); }
     sheet.addEventListener("click", function (ev) { if (ev.target === sheet) close(); });
-    sheet.querySelector(".alt").addEventListener("click", close);
+    Array.prototype.forEach.call(sheet.querySelectorAll("[data-back]"), function (b) { b.addEventListener("click", close); });
     Array.prototype.forEach.call(sheet.querySelectorAll("[data-cond]"), function (el) {
       el.addEventListener("click", function () {
         cond = el.dataset.cond;
@@ -384,6 +388,7 @@
     sheet.setAttribute("role", "dialog");
     sheet.setAttribute("aria-label", mode === "trade" ? "Trade cards" : "Sell cards");
     sheet.innerHTML = '<div class="card">' +
+      '<button type="button" class="binder-back" data-back>\u2039 Back to binder</button>' +
       "<h3>" + (mode === "trade" ? "🔁 You're trading" : "💵 You're selling") + "</h3>" +
       '<p class="meta">Check the info, set your price, confirm.</p>' +
       lines.map(function (l, i) {
@@ -438,11 +443,11 @@
       '<p class="bedit-msg" role="status" aria-live="polite"></p>' +
       '<button type="button" class="go" id="dealConfirm">' +
       (mode === "trade" ? "Confirm trade" : "Confirm sale") + "</button>" +
-      '<button type="button" class="alt">Back to binder</button></div>';
+      '<button type="button" class="alt" data-back>\u2039 Back to binder</button></div>';
     document.body.appendChild(sheet);
     function close() { sheet.remove(); }
     sheet.addEventListener("click", function (ev) { if (ev.target === sheet) close(); });
-    sheet.querySelector(".alt").addEventListener("click", close);
+    Array.prototype.forEach.call(sheet.querySelectorAll("[data-back]"), function (b) { b.addEventListener("click", close); });
     function refresh() {
       var total = 0, paidTotal = 0, profitTotal = 0;
       lines.forEach(function (l, i) {

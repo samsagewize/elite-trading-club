@@ -119,3 +119,6 @@
 .deal-profit{font-weight:900;color:#c8ff3d;margin:10px 0 0}
 .deal-qty{justify-content:flex-start;margin-top:6px}
 .deal-totals{margin-top:14px}
+
+.binder-back{position:sticky;top:-18px;z-index:5;display:block;width:100%;min-height:52px;margin:-18px -18px 12px;width:calc(100% + 36px);border:0;border-radius:22px 22px 0 0;background:#c8ff3d;color:#10130a;font:inherit;font-size:1.05rem;font-weight:900;cursor:pointer;text-align:left;padding:0 18px}
+.binder-sheet a.alt{display:block;line-height:50px;text-decoration:none;margin-top:9px}

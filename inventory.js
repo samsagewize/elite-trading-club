@@ -834,6 +834,7 @@
         { label: "eBay active listings", url: ebayUrl(cardQuery(p), false) },
       ],
       psa: [
+        { label: "TCGplayer PSA listings", url: "https://www.tcgplayer.com/search/all/product?q=" + encodeURIComponent(cardQuery(p, gradeSource(state.grade) === "psa" ? state.grade : "PSA 10")) },
         { label: "eBay PSA sold", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "psa" ? state.grade : "PSA 10"), true) },
         { label: "eBay PSA listings", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "psa" ? state.grade : "PSA 10"), false) },
       ],
@@ -1552,6 +1553,10 @@
       ? (it.gradedValue != null ? it.gradedValue : null)
       : it.marketPrice;
   }
+  function tcgSearch(it) {
+    var q = [it.name, it.number, it.condition].filter(Boolean).join(" ");
+    return "https://www.tcgplayer.com/search/all/product?q=" + encodeURIComponent(q);
+  }
   function ebaySearch(it, sold) {
     var q = [it.name, it.number, it.condition].filter(Boolean).join(" ");
     return "https://www.ebay.com/sch/i.html?_nkw=" + encodeURIComponent(q) +
@@ -1777,13 +1782,15 @@
       $("eGradedLabel").textContent = cond + " value ($) — your number";
       $("eGradedHint").textContent =
         "No free " + cond.split(" ")[0] + " price feed exists, so this is your number — " +
-        "check eBay sold, then type it. " +
+        "check eBay / TCGplayer, then type it. " +
         (it.marketPrice != null ? "Raw (ungraded) market is " + money(it.marketPrice) + "." : "");
       var q = Object.assign({}, it, { condition: cond });
       $("eEbaySold").href = ebaySearch(q, true);
       $("eEbaySold").textContent = "▶ eBay " + cond + " SOLD prices";
       $("eEbayList").href = ebaySearch(q, false);
       $("eEbayList").textContent = "▶ eBay " + cond + " listings";
+      $("eTcgGraded").href = tcgSearch(q);
+      $("eTcgGraded").textContent = "▶ TCGplayer " + cond + " listings";
     }
   }
   function askHint(it) {
@@ -1863,6 +1870,7 @@
   }
   $("editClose").addEventListener("click", closeEdit);
   $("editBack").addEventListener("click", closeEdit);
+  $("editBackBtn").addEventListener("click", closeEdit);
   $("eQtyDec").addEventListener("click", function () {
     state.editQty = Math.max(1, state.editQty - 1);
     $("eQty").textContent = state.editQty;
