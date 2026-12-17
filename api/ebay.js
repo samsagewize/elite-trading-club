@@ -75,6 +75,46 @@ async function probe(res) {
   return send(res, 200, { region: process.env.VERCEL_REGION || null, results: out });
 }
 
+
+// FREE eBay Browse API (active listings). Needs a free eBay developer app:
+// developer.ebay.com -> create app -> Production keys. Set in Vercel:
+// EBAY_CLIENT_ID + EBAY_CLIENT_SECRET. Sold data is NOT in Browse (that is
+// Marketplace Insights, partner-only); sold stays tap-through link.
+let _tok = null, _tokExp = 0;
+async function ebayToken() {
+  const id = process.env.EBAY_CLIENT_ID || process.env.EBAY_APP_ID;
+  const secret = process.env.EBAY_CLIENT_SECRET || process.env.EBAY_CERT_ID;
+  if (!id || !secret) return null;
+  if (_tok && Date.now() < _tokExp) return _tok;
+  const r = await fetchWithTimeout("https://api.ebay.com/identity/v1/oauth2/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded",
+      Authorization: "Basic " + Buffer.from(id + ":" + secret).toString("base64") },
+    body: "grant_type=client_credentials&scope=" + encodeURIComponent("https://api.ebay.com/oauth/api_scope"),
+  }, 10000);
+  if (!r.ok) throw new Error("eBay OAuth HTTP " + r.status);
+  const d = await r.json();
+  _tok = d.access_token; _tokExp = Date.now() + (Number(d.expires_in || 7200) - 120) * 1000;
+  return _tok;
+}
+async function activeListings(q) {
+  const tok = await ebayToken();
+  if (!tok) return { configured: false, listings: [] };
+  const url = "https://api.ebay.com/buy/browse/v1/item_summary/search?q=" +
+    encodeURIComponent(q) + "&limit=20&sort=price";
+  const r = await fetchWithTimeout(url, { headers: {
+    Authorization: "Bearer " + tok, "X-EBAY-C-MARKETPLACE-ID": "EBAY_US",
+    Accept: "application/json" } }, 10000);
+  if (!r.ok) throw new Error("eBay Browse HTTP " + r.status);
+  const d = await r.json();
+  return { configured: true, total: d.total || 0, listings: (d.itemSummaries || []).map((x) => ({
+    title: x.title || "", price: x.price ? Number(x.price.value) : null,
+    url: x.itemWebUrl || null, image: x.image ? x.image.imageUrl : null,
+    condition: x.condition || "", endDate: x.itemEndDate || null,
+    buyingOptions: x.buyingOptions || [],
+  })).filter((x) => x.price != null) };
+}
+
 module.exports = async (req, res) => {
   if (req.query && req.query.probe === "1") return probe(res);
   const { game = "pokemon", q } = req.query || {};
@@ -83,6 +123,9 @@ module.exports = async (req, res) => {
   if (!query) return send(res, 400, { error: "Enter a card name." });
   const fullQuery = `${GAMES[game].ebayWord} ${query}`;
   const url = soldUrl(fullQuery);
+  const activeUrl = `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(fullQuery)}&_sop=15&_ipg=60`;
+  let browse = { configured: false, listings: [] };
+  try { browse = await activeListings(fullQuery); } catch (e) { browse = { configured: true, listings: [], error: "eBay Browse API did not answer." }; }
   try {
     const r = await fetchWithTimeout(url, {
       headers: {
@@ -95,12 +138,12 @@ module.exports = async (req, res) => {
     const html = await r.text();
     const challenged = /captcha|Pardon Our Interruption|splashui\/challenge/i.test(html.slice(0, 50000)) && !/s-(card|item)__price/.test(html);
     if (!r.ok || challenged) {
-      return send(res, 200, { source: "eBay sold listings", query: fullQuery, url, blocked: true, status: r.status, sales: [] }, 120);
+      return send(res, 200, { source: "eBay sold listings", query: fullQuery, url, activeUrl, blocked: true, status: r.status, sales: [], ...browse }, 120);
     }
     const sales = parseSold(html);
-    return send(res, 200, { source: "eBay sold listings", query: fullQuery, url, blocked: false, sales }, 900);
+    return send(res, 200, { source: "eBay sold listings", query: fullQuery, url, activeUrl, blocked: false, sales, ...browse }, 900);
   } catch (e) {
     console.error("ebay failed", e && e.message);
-    return send(res, 200, { source: "eBay sold listings", query: fullQuery, url, blocked: true, error: "eBay did not answer.", sales: [] });
+    return send(res, 200, { source: "eBay sold listings", query: fullQuery, url, activeUrl, blocked: true, error: "eBay did not answer.", sales: [], ...browse });
   }
 };

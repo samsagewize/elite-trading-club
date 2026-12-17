@@ -621,11 +621,19 @@
           what: grade + " · eBay sold", type: "Sale", url: s.url || ebay.url,
         });
       });
+      (ebay.listings || []).forEach(function (s) {
+        state.activity.push({
+          source: src, grade: grade, date: s.endDate || null, price: s.price,
+          what: s.title || grade, type: "For sale on eBay", url: s.url || ebay.activeUrl,
+        });
+      });
       state.actNotes[src] = ebay.sales && ebay.sales.length ? ""
-        : (ebay.blocked
-          ? "eBay blocks cloud servers from reading " + grade +
-            " sold prices in-app — tap through for the real sales."
-          : "No " + grade + " eBay sales came back.");
+        : ("eBay won't let apps read " + grade + " SOLD prices free — tap the big eBay SOLD button below for exact sales." +
+           ((ebay.listings || []).length
+             ? " Live listings for sale are in the list."
+             : ebay.configured
+               ? " No live listings came back."
+               : " Add a free eBay developer key (EBAY_CLIENT_ID / EBAY_CLIENT_SECRET in Vercel) and live listings show here automatically."));
       renderActivity();
     } catch (e) { /* links below still work */ }
   }
@@ -792,12 +800,12 @@
     state.actLinks = {
       tcgplayer: p.url ? [{ label: "TCGplayer card page", url: p.url }] : [],
       ebay: [
-        { label: "eBay sold", url: ebayUrl(cardQuery(p), true) },
-        { label: "eBay active listings", url: ebayUrl(cardQuery(p), false) },
+        { label: "▶ eBay SOLD prices", url: ebayUrl(cardQuery(p), true) },
+        { label: "▶ eBay listings for sale", url: ebayUrl(cardQuery(p), false) },
       ],
       psa: [
-        { label: "eBay PSA sold", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "psa" ? state.grade : "PSA 10"), true) },
-        { label: "eBay PSA listings", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "psa" ? state.grade : "PSA 10"), false) },
+        { label: "▶ eBay " + (gradeSource(state.grade) === "psa" ? state.grade : "PSA 10") + " SOLD prices", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "psa" ? state.grade : "PSA 10"), true) },
+        { label: "▶ eBay " + (gradeSource(state.grade) === "psa" ? state.grade : "PSA 10") + " listings for sale", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "psa" ? state.grade : "PSA 10"), false) },
       ],
       beckett: [
         { label: "eBay Beckett sold", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "beckett" ? state.grade : "BGS 9.5"), true) },
@@ -863,7 +871,7 @@
     } else if (ebay && ebay.blocked) {
       ebaySub.push("Sold prices blocked in-app — tap eBay sold in Activity.");
       state.actNotes.ebay =
-        "eBay blocks cloud servers from reading sold prices in-app — tap through for the real sales and listings.";
+        "eBay won't let apps read SOLD prices free — tap the big eBay SOLD button below. Raw prices/chart above are TCGplayer.";
     } else {
       ebaySub.push("No eBay sold listings came back.");
       state.actNotes.ebay = "No eBay sold listings came back.";
@@ -941,9 +949,21 @@
           }
         }
       } else if (d && d.blocked) {
-        sub.push(grade + " sold prices blocked in-app — tap through in Activity.");
-        state.actNotes[key] = "eBay blocks cloud servers from reading " + grade +
-          " sold prices in-app — tap through for the real " + label + " sales and listings.";
+        (d.listings || []).forEach(function (s) {
+          state.activity.push({
+            source: key, grade: grade, date: s.endDate || null, price: s.price,
+            what: s.title || grade, type: "For sale on eBay", url: s.url || d.activeUrl,
+          });
+        });
+        if ((d.listings || []).length) {
+          amt = Math.min.apply(null, d.listings.map(function (s) { return s.price; }));
+          sub.push(d.listings.length + " live eBay listings in Activity · lowest " + money(amt));
+        }
+        sub.push(grade + " SOLD prices: tap the big eBay SOLD button in Activity.");
+        state.actNotes[key] = "eBay won't let apps read " + grade +
+          " SOLD prices free — tap the big eBay SOLD button below for exact sales." +
+          ((d.listings || []).length ? " Live listings for sale are in the list."
+            : d.configured ? "" : " Free eBay developer key in Vercel (EBAY_CLIENT_ID / EBAY_CLIENT_SECRET) turns on live listings here.");
       } else {
         sub.push("No " + grade + " sales came back.");
         state.actNotes[key] = "No " + grade + " eBay sales came back.";

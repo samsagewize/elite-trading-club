@@ -75,3 +75,13 @@ Insights for sold data requires eBay approval).
 5. Use **Sell** on that item, log a sale price, and check realized profit, money
    in/out and ROI move.
 6. Try **↻ Refresh market prices** to re-pull TCGplayer market values.
+
+## Free eBay listings (PSA 10 etc.)
+Raw prices/activity/chart = TCGplayer (free, in-app). eBay SOLD prices have no
+free API (Browse = active only; Marketplace Insights = partner-only; Finding
+retired 2025) and eBay 403s server scraping, so SOLD is a big exact-search
+button. Live eBay listings show in Activity with a FREE eBay developer app:
+1. developer.ebay.com -> sign in -> Application Keys -> create Production keyset
+2. Vercel -> elite-trading-club -> Settings -> Environment Variables:
+   EBAY_CLIENT_ID = App ID (Client ID), EBAY_CLIENT_SECRET = Cert ID
+3. Redeploy. No paid plan needed.
