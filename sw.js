@@ -1,9 +1,9 @@
 /* Elite Trading Club service worker: fast repeat loads, offline shell.
    Pages: network-first (fresh prices/UI), static: cache-first, API: network only. */
-var CACHE = "etc-v1";
+var CACHE = "etc-v2";
 var SHELL = ["/", "/inventory", "/profile", "/search",
-  "/styles.css", "/elite.css", "/retro.css",
-  "/elite.js", "/retro.js", "/inventory.js",
+  "/styles.css", "/elite.css",
+  "/elite.js", "/inventory.js",
   "/img/ghost.png", "/img/icon-192.png", "/img/icon-512.png",
   "/site.webmanifest"];
 self.addEventListener("install", function (e) {

@@ -1,16 +1,11 @@
 /* Elite mode: dark, neon-lime, bold condensed, bottom pill nav.
    Third theme beside modern black/gold (default) and red-button retro.
    ETC ghost branding only — no third-party branding or assets. */
-.etc-elite-btn{position:fixed;right:18px;bottom:92px;z-index:9998;min-height:46px;
   padding:0 20px;border-radius:999px;border:2px solid #b6f09c;background:#0a0c07;
   color:#c8ff3d;font:800 .95rem/1 "Arial Narrow",Arial,sans-serif;letter-spacing:.14em;
   text-transform:uppercase;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.5);
   -webkit-tap-highlight-color:transparent}
-.etc-elite-btn:active{transform:scale(.95)}
-body.elite .etc-elite-btn{bottom:calc(104px + env(safe-area-inset-bottom));
   background:#c8ff3d;color:#0a0c07;border-color:#c8ff3d}
-body.elite .etc-red-button{bottom:calc(162px + env(safe-area-inset-bottom))}
-body.retro .etc-elite-btn{bottom:128px}
 
 .elite-top,.elite-nav,.elite-hero{display:none}
 body.elite{

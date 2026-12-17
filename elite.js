@@ -1,27 +1,13 @@
-/* Elite mode toggle + top points pill + bottom pill nav + home hero carousel.
-   Elite is the DEFAULT theme. Modern black/gold and red-button retro stay
-   switchable; an explicit saved choice persists. Elite/retro exclusive. */
+/* Elite UI (only theme) + top points pill + bottom pill nav + home hero.
+   Theme toggles removed 2026-12-17 per Christian. */
 (function () {
   "use strict";
-  var KEY = "etc-theme"; // modern | retro | elite
-  function theme() {
-    try {
-      var t = localStorage.getItem(KEY);
-      if (t === "elite" || t === "modern" || t === "retro") return t;
-      // No explicit choice yet: Elite is the default for everyone.
-      // (etc-retro="1" only exists if retro was explicitly switched on.)
-      return localStorage.getItem("etc-retro") === "1" ? "retro" : "elite";
-    } catch (e) { return "elite"; }
-  }
-  function setTheme(t) {
-    try {
-      localStorage.setItem(KEY, t);
-      localStorage.setItem("etc-retro", t === "retro" ? "1" : "0");
-    } catch (e) {}
-    document.body.classList.toggle("elite", t === "elite");
-    document.body.classList.toggle("retro", t === "retro");
-    paintBtn();
-    window.scrollTo({ top: 0 });
+  function theme() { return "elite"; }
+  function setTheme() {
+    try { localStorage.setItem("etc-theme", "elite"); localStorage.setItem("etc-retro", "0"); } catch (e) {}
+    document.body.classList.add("elite");
+    document.body.classList.remove("retro");
+    document.documentElement.classList.remove("retro-early");
   }
   window.ETC_THEME = { get: theme, set: setTheme };
 
@@ -32,19 +18,6 @@
     return n;
   }
 
-  /* Elite button — always visible so the mode is findable */
-  var btn = el("button", "etc-elite-btn", "Elite");
-  btn.type = "button";
-  btn.setAttribute("aria-label", "Toggle Elite mode");
-  function paintBtn() {
-    var on = theme() === "elite";
-    btn.textContent = on ? "Modern" : "Elite";
-    btn.setAttribute("aria-pressed", on ? "true" : "false");
-  }
-  btn.addEventListener("click", function () {
-    setTheme(theme() === "elite" ? "modern" : "elite");
-  });
-  document.body.appendChild(btn);
 
   /* Top bar with points balance pill (real points, never fake cash) */
   var top = el("div", "elite-top");
@@ -108,30 +81,7 @@
     }
   }
 
-  /* Apply persisted theme (retro.js also reads etc-retro for its own UI) */
-  document.body.classList.toggle("elite", theme() === "elite");
-  paintBtn();
-  /* Red button (retro.js) flips etc-retro; keep themes mutually exclusive.
-     Leaving retro returns to the theme you were on (Elite by default). */
-  var preRetro = null;
-  document.addEventListener("click", function (e) {
-    if (!e.target.closest) return;
-    var red = e.target.closest(".etc-red-button");
-    var close = e.target.closest('[data-win="close"]');
-    if (!red && !close) return;
-    if (red && !document.body.classList.contains("retro")) preRetro = theme();
-    setTimeout(function () {
-      var retroOn = document.body.classList.contains("retro");
-      var next = retroOn ? "retro"
-        : (preRetro && preRetro !== "retro" ? preRetro : "elite");
-      try {
-        localStorage.setItem(KEY, next);
-        localStorage.setItem("etc-retro", retroOn ? "1" : "0");
-      } catch (err) {}
-      document.body.classList.toggle("elite", next === "elite");
-      paintBtn();
-    }, 0);
-  }, true);
+  setTheme();
 
   /* Add to Home Screen: Android/Chrome prompt + iOS instructions.
      Hidden when already installed (standalone) or dismissed. */
