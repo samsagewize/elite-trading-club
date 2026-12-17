@@ -77,14 +77,14 @@
   }
   function today() { return new Date().toISOString().slice(0, 10); }
   function binderName(id) {
-    if (id === "stash") return "Separate stash";
+    if (id === "stash") return "Show stash";
     if (!id || id === "inventory") return "My inventory";
     var b = state.binders.find(function (x) { return x.id === id; });
     return b ? b.name : "My inventory";
   }
   function allBinders() {
     return [{ id: "inventory", name: "My inventory" },
-            { id: "stash", name: "Separate stash" }].concat(state.binders);
+            { id: "stash", name: "Show stash" }].concat(state.binders);
   }
   // Offer math: % of market, then the chosen rounding.
   function offerPrice(market, pct, rounding) {
@@ -555,6 +555,7 @@
         : "") +
       "</div></div>";
     renderGradeChips();
+    renderDestChips();
     renderActTabs();
     $("activityList").innerHTML =
       '<div class="notice"><span class="spin"></span>Loading activity…</div>';
@@ -983,6 +984,77 @@
   $("addToDealBtn").addEventListener("click", function () { addCurrent(false); });
   $("addScanNextBtn").addEventListener("click", function () { addCurrent(true); });
 
+  // Vendor quick-add: search/scan -> detail -> straight into profile
+  // inventory, show stash, or a binder. No deal checkout needed.
+  function renderDestChips() {
+    var box = $("destChips");
+    if (!box) return;
+    box.innerHTML = allBinders().map(function (b) {
+      return '<button type="button" data-dest="' + esc(b.id) + '"' +
+        (state.dest === b.id ? ' class="sel"' : "") + ">" + esc(b.name) + "</button>";
+    }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll("[data-dest]"), function (el) {
+      el.addEventListener("click", function () {
+        state.dest = el.dataset.dest;
+        renderDestChips();
+      });
+    });
+  }
+  async function quickAdd() {
+    if (!state.selected) { notice($("logMsg"), "Pick the exact card first.", "err"); return; }
+    if (!state.user) {
+      notice($("logMsg"), "Create your profile first — then this saves to your inventory.", "err");
+      show("home");
+      var gate = $("profileGate");
+      if (gate) { gate.classList.remove("hidden"); gate.scrollIntoView({ behavior: "smooth", block: "center" }); }
+      return;
+    }
+    var line = currentLine();
+    if (!line) {
+      // No price typed: use market estimate so vendors can track show cards fast.
+      var p = state.selected;
+      var price = state.estimate != null ? state.estimate : p.marketPrice;
+      if (price == null) {
+        notice($("logMsg"), "Enter the price — no market price came back for this one.", "err");
+        $("fPrice").focus();
+        return;
+      }
+      $("fPrice").value = Number(price).toFixed(2);
+      line = currentLine();
+    }
+    var btn = $("quickAddBtn");
+    btn.disabled = true;
+    loading($("logMsg"), "Adding to your " + binderName(state.dest).toLowerCase() + "…");
+    try {
+      var d = await api("/api/inventory", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "deal", mode: "buy",
+          lines: [{
+            side: "get", card: line.card, quantity: line.quantity,
+            condition: line.condition, pricePer: line.pricePer,
+            collection: state.dest,
+          }],
+          cashToYou: 0, fees: 0, shipping: 0, date: today(),
+          note: "Added from search/scan",
+        }),
+      });
+      applyDashboard(d);
+      renderDone(d.deal);
+      state.selected = null; state.matches = []; state.identified = null;
+      $("manualQuery").value = "";
+      $("photoPreview").innerHTML = "";
+      $("identifyNote").innerHTML = "";
+      notice($("logMsg"), "");
+      show("done");
+    } catch (e) {
+      notice($("logMsg"), e.message, "err");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  $("quickAddBtn").addEventListener("click", quickAdd);
+
   $("wishBtn").addEventListener("click", async function () {
     var line = currentLine();
     if (!line) { notice($("logMsg"), "Set a target price first.", "err"); return; }
@@ -1223,6 +1295,7 @@
     state.summary = d.summary || null;
     renderDashboard();
     renderSellFrom();
+    renderDestChips();
   }
 
   function itemHtml(it) {
@@ -1457,5 +1530,18 @@
   $("dDate").value = today();
   setSide("get");
   show("home");
-  checkAuth();
+  checkAuth().then(function () {
+    // Deep link from Search: /inventory?game=onepiece&q=Dracule+Mihawk+ST12-003
+    try {
+      var params = new URLSearchParams(location.search);
+      var q = params.get("q");
+      if (q) {
+        setGame(params.get("game") || "pokemon");
+        $("manualQuery").value = q;
+        if (state.user) searchMarket(q);
+        else notice($("identifyMsg"),
+          "Create your profile, then tap Search — " + q + " is ready to add.", "ok");
+      }
+    } catch (e) {}
+  });
 })();

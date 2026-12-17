@@ -1,0 +1,126 @@
+/* Elite mode toggle + top points pill + bottom pill nav + home hero carousel.
+   Third theme: modern black/gold (default) · red-button retro · Elite.
+   Choice persists; Elite and retro are mutually exclusive. */
+(function () {
+  "use strict";
+  var KEY = "etc-theme"; // modern | retro | elite
+  function theme() {
+    try {
+      var t = localStorage.getItem(KEY);
+      if (t) return t;
+      return localStorage.getItem("etc-retro") === "1" ? "retro" : "modern";
+    } catch (e) { return "modern"; }
+  }
+  function setTheme(t) {
+    try {
+      localStorage.setItem(KEY, t);
+      localStorage.setItem("etc-retro", t === "retro" ? "1" : "0");
+    } catch (e) {}
+    document.body.classList.toggle("elite", t === "elite");
+    document.body.classList.toggle("retro", t === "retro");
+    paintBtn();
+    window.scrollTo({ top: 0 });
+  }
+  window.ETC_THEME = { get: theme, set: setTheme };
+
+  function el(tag, cls, html) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (html != null) n.innerHTML = html;
+    return n;
+  }
+
+  /* Elite button — always visible so the mode is findable */
+  var btn = el("button", "etc-elite-btn", "Elite");
+  btn.type = "button";
+  btn.setAttribute("aria-label", "Toggle Elite mode");
+  function paintBtn() {
+    var on = theme() === "elite";
+    btn.textContent = on ? "Modern" : "Elite";
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  btn.addEventListener("click", function () {
+    setTheme(theme() === "elite" ? "modern" : "elite");
+  });
+  document.body.appendChild(btn);
+
+  /* Top bar with points balance pill (real points, never fake cash) */
+  var top = el("div", "elite-top");
+  top.innerHTML =
+    '<a class="elite-brand" href="/"><img src="/img/ghost.png" alt="">Elite Trading Club</a>' +
+    '<a class="elite-points" href="/profile" aria-label="Your reward points">' +
+    '<b data-elite-points>— pts</b><span>+</span></a>';
+  document.body.appendChild(top);
+  fetch("/api/auth").then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      var u = d && d.user;
+      document.querySelectorAll("[data-elite-points]").forEach(function (n) {
+        n.textContent = u ? (u.pointsVerified || 0) + " pts" : "Join free";
+      });
+    }).catch(function () {});
+
+  /* Bottom pill nav: Scan / Stash / Rewards / Refer / Profile */
+  var path = location.pathname.replace(/\/$/, "") || "/";
+  function icon(paths) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" ' +
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + "</svg>";
+  }
+  var NAV = [
+    ["/search", "Scan", icon('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>')],
+    ["/inventory", "Stash", icon('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>')],
+    ["/profile", "Rewards", icon('<rect x="4" y="10" width="16" height="4"/><path d="M6 14v7h12v-7M12 10v11M12 10a3 3 0 1 1 3-3c0 2-3 3-3 3zM12 10a3 3 0 1 0-3-3c0 2 3 3 3 3z"/>')],
+    ["/profile#refer", "Refer", icon('<circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M16 5.4a3.2 3.2 0 0 1 0 5.9M17.8 15.3c1.6.7 2.5 2.2 2.8 4.7"/>')],
+    ["/profile", "Profile", icon('<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>')],
+  ];
+  var nav = el("nav", "elite-nav");
+  nav.setAttribute("aria-label", "Elite");
+  nav.innerHTML = NAV.map(function (n) {
+    var on = (n[0] === path) ||
+      (n[1] === "Profile" && path === "/profile" && location.hash !== "#refer") ||
+      (n[1] === "Refer" && location.hash === "#refer");
+    if (n[1] === "Rewards" && path === "/profile") on = false;
+    return '<a href="' + n[0] + '"' + (on ? ' class="on" aria-current="page"' : "") +
+      ">" + n[2] + "<span>" + n[1] + "</span></a>";
+  }).join("");
+  document.body.appendChild(nav);
+
+  /* Home hero: swipeable ETC cards, carousel feel */
+  if (path === "/" || path === "/index.html") {
+    var main = document.querySelector("main.page");
+    if (main) {
+      var hero = el("section", "elite-hero");
+      hero.setAttribute("aria-label", "Elite Trading Club");
+      var cards = [
+        ["c1", "Scan a card", "Photo in. Prices &amp; activity out.", "Scan now", "/search"],
+        ["c2", "Your stash", "Inventory, binders and profit in one place.", "Open stash", "/inventory"],
+        ["c3", "Rewards", "Earn points for every card you log.", "See rewards", "/profile"],
+        ["c4", "Refer a trader", "Share your link, grow the club.", "Get my link", "/profile#refer"],
+      ];
+      hero.innerHTML = '<div class="elite-track">' + cards.map(function (c) {
+        return '<a class="elite-card ' + c[0] + '" href="' + c[4] + '">' +
+          '<img src="/img/ghost.png" alt="">' +
+          '<span class="big">' + c[1] + '</span><span class="sub">' + c[2] + "</span>" +
+          '<span class="cta">' + c[3] + "</span></a>";
+      }).join("") + "</div>";
+      main.insertBefore(hero, main.firstChild);
+    }
+  }
+
+  /* Apply persisted theme (retro.js also reads etc-retro for its own UI) */
+  document.body.classList.toggle("elite", theme() === "elite");
+  paintBtn();
+  /* Red button (retro.js) flips etc-retro; keep themes mutually exclusive. */
+  document.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest(".etc-red-button")) {
+      setTimeout(function () {
+        var retroOn = document.body.classList.contains("retro");
+        try {
+          localStorage.setItem(KEY, retroOn ? "retro" : "modern");
+          localStorage.setItem("etc-retro", retroOn ? "1" : "0");
+        } catch (err) {}
+        document.body.classList.remove("elite");
+        paintBtn();
+      }, 0);
+    }
+  });
+})();
