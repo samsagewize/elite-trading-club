@@ -99,11 +99,17 @@
 
   setTheme();
 
+  /* Purge any stale theme-toggle buttons cached from older builds. */
+  document.querySelectorAll("#elite-btn,.elite-btn,#retro-btn,.retro-btn,.theme-btn").forEach(function(n){n.remove();});
+  document.querySelectorAll("button").forEach(function(n){
+    if (/^(modern|retro)$/i.test((n.textContent||"").trim())) n.remove();
+  });
+
   /* Add to Home Screen: Android/Chrome prompt + iOS instructions.
      Hidden when already installed (standalone) or dismissed. */
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("/sw.js").catch(function () {});
+      navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then(function(r){ if(r) r.update(); }).catch(function () {});
     });
   }
   var standalone = window.matchMedia("(display-mode: standalone)").matches ||

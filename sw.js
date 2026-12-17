@@ -1,6 +1,6 @@
 /* Elite Trading Club service worker: fast repeat loads, offline shell.
    Pages: network-first (fresh prices/UI), static: cache-first, API: network only. */
-var CACHE = "etc-v2";
+var CACHE = "etc-v3";
 var SHELL = ["/", "/inventory", "/profile", "/search",
   "/styles.css", "/elite.css",
   "/elite.js", "/inventory.js",
@@ -33,7 +33,16 @@ self.addEventListener("fetch", function (e) {
     }));
     return;
   }
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(function (hit) {
+  var isCode = /\.(js|css|html|webmanifest)$/.test(url.pathname) || url.pathname === "/sw.js";
+  if (isCode) { // network-first: UI code must never go stale (Modern-button bug)
+    e.respondWith(fetch(e.request, { cache: "no-cache" }).then(function (r) {
+      if (r.ok) { var copy = r.clone();
+        caches.open(CACHE).then(function (c) { c.put(e.request, copy); }); }
+      return r;
+    }).catch(function () { return caches.match(e.request); }));
+    return;
+  }
+  e.respondWith(caches.match(e.request).then(function (hit) {
     var net = fetch(e.request).then(function (r) {
       if (r.ok) { var copy = r.clone();
         caches.open(CACHE).then(function (c) { c.put(e.request, copy); }); }
