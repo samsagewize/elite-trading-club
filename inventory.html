@@ -632,6 +632,15 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
           </div>
         </div>
         <p class="hint" id="eAskHint"></p>
+        <div id="eGradedBox" class="hidden">
+          <label class="flab" for="eGradedValue" id="eGradedLabel">PSA value ($) — your number</label>
+          <input id="eGradedValue" type="number" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 170">
+          <p class="hint" id="eGradedHint"></p>
+          <div class="add-grid">
+            <a class="btn ghost" id="eEbaySold" target="_blank" rel="noopener">▶ eBay SOLD prices</a>
+            <a class="btn ghost" id="eEbayList" target="_blank" rel="noopener">▶ eBay listings</a>
+          </div>
+        </div>
         <div class="add-grid">
           <div>
             <label class="flab">Quantity</label>
@@ -675,7 +684,7 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
     <a href="https://www.instagram.com/elitetrading.club/" target="_blank" rel="noopener noreferrer">Instagram @elitetrading.club</a>
   </footer>
 
-  <script src="/inventory.js?v=15" defer></script>
+  <script src="/inventory.js?v=16" defer></script>
   <script src="/elite.js?v=9" defer></script>
 </body>
 </html>

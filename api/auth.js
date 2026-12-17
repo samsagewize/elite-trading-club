@@ -44,7 +44,10 @@ module.exports = async (req, res) => {
           for (const it of items) {
             if ((it.collection || "inventory") === "hidden") continue;
             cards += it.quantity || 0;
-            if (typeof it.marketPrice === "number") value += it.quantity * it.marketPrice;
+            // Graded slabs count at the owner's graded value, never raw market.
+            const v = /^(PSA|BGS)\b/.test(String(it.condition || ""))
+              ? it.gradedValue : it.marketPrice;
+            if (typeof v === "number") value += it.quantity * v;
           }
           if (cards > 0) rows.push({
             id: u.id, name: u.name || "Member", avatar: u.avatar || "",

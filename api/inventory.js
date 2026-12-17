@@ -114,6 +114,15 @@ function sameItem(item, card, condition, collection) {
     (item.variant || "") === (card.variant || "");
 }
 
+const isGradedCond = (c) => /^(PSA|BGS)\b/.test(String(c || ""));
+// Effective value: graded cards use the owner's graded value only —
+// the raw TCGplayer market is never presented as a slab's market.
+function effValue(it) {
+  if (isGradedCond(it.condition))
+    return typeof it.gradedValue === "number" ? it.gradedValue : null;
+  return typeof it.marketPrice === "number" ? it.marketPrice : null;
+}
+
 function summarize(data) {
   const items = data.items || [];
   const txns = data.transactions || [];
@@ -130,18 +139,20 @@ function summarize(data) {
     const paidCost = itemPaidStatus(it) === "paid" ? (it.costBasisPer || 0) : 0;
     costBasis += it.quantity * paidCost;
     bk.costBasis += it.quantity * paidCost;
-    if (typeof it.marketPrice === "number") {
-      marketValue += it.quantity * it.marketPrice;
-      bk.marketValue += it.quantity * it.marketPrice;
+    const val = effValue(it);
+    if (val !== null) {
+      marketValue += it.quantity * val;
+      bk.marketValue += it.quantity * val;
       marketCostBasis += it.quantity * paidCost;
-      if (itemPaidStatus(it) === "paid") paidMarketValue += it.quantity * it.marketPrice;
+      if (itemPaidStatus(it) === "paid") paidMarketValue += it.quantity * val;
       marketCoverage += 1;
-      const pl = round2((it.marketPrice - paidCost) * it.quantity);
+      const pl = round2((val - paidCost) * it.quantity);
       if (itemPaidStatus(it) === "paid") movers.push({
         name: it.name, quantity: it.quantity, collection: it.collection || "inventory",
-        marketPrice: it.marketPrice, costBasisPer: it.costBasisPer || 0, pl,
+        marketPrice: val, graded: isGradedCond(it.condition),
+        condition: it.condition, costBasisPer: it.costBasisPer || 0, pl,
         plPct: it.costBasisPer > 0
-          ? round2(((it.marketPrice - it.costBasisPer) / it.costBasisPer) * 100) : null,
+          ? round2(((val - it.costBasisPer) / it.costBasisPer) * 100) : null,
       });
     }
   }
@@ -249,6 +260,7 @@ function applyBuy(data, line, ctx) {
       costBasisPer: round2(landedPer), paidStatus,
       owedPer: paidStatus === "unpaid" ? pricePer : null,
       notes: line.notes || "", askPrice: line.askPrice != null ? line.askPrice : null,
+      gradedValue: line.gradedValue != null ? money(line.gradedValue, null) : null,
       marketUpdatedAt: card.marketPrice !== null ? ctx.now : null,
       createdAt: ctx.now,
     };
@@ -441,6 +453,10 @@ module.exports = async (req, res) => {
         item.askPrice = (b.askPrice === null || b.askPrice === "")
           ? null : money(b.askPrice, null);
       }
+      if (b.gradedValue !== undefined) {
+        item.gradedValue = (b.gradedValue === null || b.gradedValue === "")
+          ? null : money(b.gradedValue, null);
+      }
       if (b.paidStatus !== undefined || b.paidPer !== undefined) {
         const status = paidStatusOf(b.paidStatus, itemPaidStatus(item));
         const paidPer = b.paidPer !== undefined
@@ -473,6 +489,7 @@ module.exports = async (req, res) => {
         clash.quantity = totalQty;
         if (item.notes && !clash.notes) clash.notes = item.notes;
         if (item.askPrice != null) clash.askPrice = item.askPrice;
+        if (item.gradedValue != null) clash.gradedValue = item.gradedValue;
         data.items = data.items.filter((it) => it.id !== item.id);
       }
       await saveData(user.id, data);

@@ -64,7 +64,8 @@
         condition: it.condition, quantity: it.quantity,
         paidPer: it.paidStatus === "unpaid" ? it.owedPer : it.costBasisPer,
         paidStatus: it.paidStatus, askPrice: it.askPrice,
-        marketPrice: it.marketPrice, collection: it.collection || "inventory",
+        marketPrice: it.marketPrice, gradedValue: it.gradedValue,
+        collection: it.collection || "inventory",
       };
     });
   }
@@ -84,9 +85,13 @@
       : "Your cards live in here";
   }
 
+  function isGraded(c) { return /^(PSA|BGS)\b/.test(String(c || "")); }
   function pocketHtml(e, idx) {
     var price = e.kind === "item"
       ? (e.askPrice != null ? "Selling " + money(e.askPrice)
+        : isGraded(e.condition)
+          ? (e.gradedValue != null ? e.condition + " " + money(e.gradedValue)
+            : "Set " + e.condition + " value")
         : e.marketPrice != null ? money(e.marketPrice) + " market" : "")
       : (e.kind === "buy" ? "Paid " + money(e.pricePer) : "Sold " + money(e.pricePer));
     return '<button type="button" class="pocket" data-idx="' + idx + '" aria-label="' +
@@ -181,8 +186,24 @@
     var qty = e.quantity || 1;
     sheet.innerHTML = head +
       '<div class="binder-rows">' +
-        row("Market price", e.marketPrice != null ? money(e.marketPrice) : null) +
+        row(isGraded(e.condition) ? "Raw market (ungraded)" : "Market price",
+          e.marketPrice != null ? money(e.marketPrice) : null) +
+        (isGraded(e.condition)
+          ? row(e.condition + " value (yours)",
+              e.gradedValue != null ? money(e.gradedValue) : "Not set yet")
+          : "") +
         row("Where it is", where) + "</div>" +
+      (isGraded(e.condition)
+        ? '<p class="bedit-label">' + esc(e.condition) + ' prices</p>' +
+          '<p class="bedit-msg">No free ' + esc(e.condition.split(" ")[0]) +
+          ' price feed exists — check eBay, then type your value below.</p>' +
+          '<a class="go" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?_nkw=' +
+          encodeURIComponent([e.name, e.number, e.condition].filter(Boolean).join(" ")) +
+          '&LH_Sold=1&LH_Complete=1">▶ eBay ' + esc(e.condition) + ' SOLD prices</a>' +
+          '<a class="alt" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?_nkw=' +
+          encodeURIComponent([e.name, e.number, e.condition].filter(Boolean).join(" ")) +
+          '&LH_BIN=1">▶ eBay ' + esc(e.condition) + ' listings</a>'
+        : "") +
       '<p class="bedit-label">Condition / grade</p>' +
       '<div class="bedit-chips" role="group" aria-label="Condition or grade">' +
       CONDITIONS.map(function (c) {
@@ -201,6 +222,10 @@
           (e.paidPer != null ? e.paidPer : "") + '"></label>' +
         '<label>My selling price $<input id="bAsk" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Exact amount" value="' +
           (e.askPrice != null ? e.askPrice : "") + '"></label>' +
+        (isGraded(e.condition)
+          ? '<label>' + esc(e.condition) + ' value $ (yours)<input id="bGraded" type="number" inputmode="decimal" min="0" step="0.01" placeholder="e.g. 170" value="' +
+            (e.gradedValue != null ? e.gradedValue : "") + '"></label>'
+          : "") +
       "</div>" +
       '<p class="bedit-label">How many?</p>' +
       '<div class="bedit-qty"><button type="button" id="bMinus" aria-label="One less">\u2212</button>' +
@@ -266,6 +291,8 @@
             paidStatus: paid,
             paidPer: paidVal === "" ? 0 : Number(paidVal),
             askPrice: askVal === "" ? null : Number(askVal),
+            gradedValue: (function () { var g = sheet.querySelector("#bGraded");
+              return !g || g.value === "" ? null : Number(g.value); })(),
           }),
         });
         var d = await r.json().catch(function () { return {}; });

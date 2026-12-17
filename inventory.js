@@ -1544,6 +1544,19 @@
     renderDestChips();
   }
 
+  function isGraded(c) { return /^(PSA|BGS)\b/.test(String(c || "")); }
+  // Graded cards: only the owner's graded value counts as their value.
+  // Raw TCGplayer market is shown labeled "Raw", never as the slab market.
+  function effValue(it) {
+    return isGraded(it.condition)
+      ? (it.gradedValue != null ? it.gradedValue : null)
+      : it.marketPrice;
+  }
+  function ebaySearch(it, sold) {
+    var q = [it.name, it.number, it.condition].filter(Boolean).join(" ");
+    return "https://www.ebay.com/sch/i.html?_nkw=" + encodeURIComponent(q) +
+      (sold ? "&LH_Sold=1&LH_Complete=1" : "&LH_BIN=1");
+  }
   function paidLabel(it) {
     if (it.paidStatus === "unpaid") {
       return '<span class="badge-unpaid">Not paid' +
@@ -1554,15 +1567,23 @@
   }
   function askLabel(it) {
     if (it.askPrice == null) return "";
-    var pct = it.marketPrice > 0
-      ? Math.round((it.askPrice / it.marketPrice - 1) * 100) : null;
-    var tag = pct == null ? "" : pct < 0 ? " · markdown " + pct + "% to move it"
-      : pct > 0 ? " · markup +" + pct + "% vs market" : " · at market";
+    var v = effValue(it);
+    var pct = v > 0 ? Math.round((it.askPrice / v - 1) * 100) : null;
+    var vs = isGraded(it.condition) ? " vs " + it.condition + " value" : " vs market";
+    var tag = pct == null ? "" : pct < 0 ? " · markdown " + pct + "%" + vs
+      : pct > 0 ? " · markup +" + pct + "%" + vs : " · at" + vs.replace(" vs", "");
     return '<span class="badge-ask">Selling ' + money(it.askPrice) + tag + "</span>";
   }
   function itemHtml(it) {
-    var pl = it.paidStatus === "paid" && it.marketPrice != null
-      ? (it.marketPrice - (it.costBasisPer || 0)) * it.quantity : null;
+    var v = effValue(it);
+    var pl = it.paidStatus === "paid" && v != null
+      ? (v - (it.costBasisPer || 0)) * it.quantity : null;
+    var graded = isGraded(it.condition);
+    var rightMain = v != null ? money(v * it.quantity) : "—";
+    var rightSub = graded
+      ? (v != null ? it.condition + " value (yours)" : it.condition + " value not set — tap to add")
+        + (it.marketPrice != null ? "<br>Raw market " + money(it.marketPrice) : "")
+      : "market";
     return '<button type="button" class="inv-row" data-edit="' + esc(it.id) + '">' +
       (it.image ? '<img alt="" src="' + esc(it.image) + '">' : "<span></span>") +
       '<span><span class="nm">' + esc(it.name) +
@@ -1572,9 +1593,8 @@
       (it.number ? " · " + esc(it.number) : "") + "<br>" +
       paidLabel(it) + (askLabel(it) ? "<br>" + askLabel(it) : "") +
       (it.notes ? "<br>" + esc(it.notes) : "") + "</span></span>" +
-      '<span class="right"><span class="mkt">' +
-      (it.marketPrice != null ? money(it.marketPrice * it.quantity) : "—") + "</span>" +
-      '<span class="sub" style="display:block">market' +
+      '<span class="right"><span class="mkt">' + rightMain + "</span>" +
+      '<span class="sub" style="display:block">' + rightSub +
       (pl != null ? '<br><span class="' + cls(pl) + '">' + signed(pl) + "</span>" : "") +
       "</span></span></button>";
   }
@@ -1583,8 +1603,9 @@
   function markdownLine() {
     var ask = 0, mkt = 0, n = 0;
     state.items.forEach(function (it) {
-      if (it.askPrice != null && it.marketPrice > 0) {
-        ask += it.askPrice * it.quantity; mkt += it.marketPrice * it.quantity; n++;
+      var v = effValue(it);
+      if (it.askPrice != null && v > 0) {
+        ask += it.askPrice * it.quantity; mkt += v * it.quantity; n++;
       }
     });
     if (!n || !mkt) return '<p class="hint">Set your selling price on a card to see your markdown vs market here.</p>';
@@ -1610,7 +1631,8 @@
             return '<div class="tile"><div class="k">' + esc(m.name) +
               (m.quantity > 1 ? " ×" + esc(m.quantity) : "") +
               ' <span class="muted">paid ' + money(m.costBasisPer) +
-              " → " + money(m.marketPrice) + '</span></div>' +
+              " → " + money(m.marketPrice) +
+              (m.graded ? " (" + esc(m.condition) + " value)" : "") + '</span></div>' +
               '<div class="v ' + cls(m.pl) + '">' + signed(m.pl) + "</div></div>";
           }).join("") + "</section>"
         : "";
@@ -1739,16 +1761,48 @@
     function (el) {
       el.addEventListener("click", function () { setEditPaid(el.dataset.epaid); });
     });
+  function editEff(it) {
+    if (!it) return null;
+    if (isGraded($("eCondition").value)) {
+      var gv = $("eGradedValue").value;
+      return gv === "" ? null : Number(gv);
+    }
+    return it.marketPrice;
+  }
+  function syncGradedBox(it) {
+    var cond = $("eCondition").value;
+    var graded = isGraded(cond);
+    $("eGradedBox").classList.toggle("hidden", !graded);
+    if (graded && it) {
+      $("eGradedLabel").textContent = cond + " value ($) — your number";
+      $("eGradedHint").textContent =
+        "No free " + cond.split(" ")[0] + " price feed exists, so this is your number — " +
+        "check eBay sold, then type it. " +
+        (it.marketPrice != null ? "Raw (ungraded) market is " + money(it.marketPrice) + "." : "");
+      var q = Object.assign({}, it, { condition: cond });
+      $("eEbaySold").href = ebaySearch(q, true);
+      $("eEbaySold").textContent = "▶ eBay " + cond + " SOLD prices";
+      $("eEbayList").href = ebaySearch(q, false);
+      $("eEbayList").textContent = "▶ eBay " + cond + " listings";
+    }
+  }
   function askHint(it) {
     var v = $("eAsk").value;
-    if (v === "" || !it || it.marketPrice == null) {
-      $("eAskHint").textContent = it && it.marketPrice != null
-        ? "Market is " + money(it.marketPrice) + " right now." : "";
+    var base = editEff(it);
+    var label = isGraded($("eCondition").value)
+      ? $("eCondition").value + " value" : "Market";
+    if (!it || base == null) {
+      $("eAskHint").textContent = it && isGraded($("eCondition").value)
+        ? "Set your " + label + " below and markup/profit use it." : "";
       return;
     }
-    var pct = Math.round((Number(v) / it.marketPrice - 1) * 100);
-    $("eAskHint").textContent = "Market " + money(it.marketPrice) + " · your price is " +
-      (pct === 0 ? "at market" : Math.abs(pct) + "% " + (pct > 0 ? "above" : "below") + " market") + ".";
+    if (v === "") {
+      $("eAskHint").textContent = label + " is " + money(base) + " right now.";
+      return;
+    }
+    var pct = Math.round((Number(v) / base - 1) * 100);
+    $("eAskHint").textContent = label + " " + money(base) + " · your price is " +
+      (pct === 0 ? "at it" : Math.abs(pct) + "% " + (pct > 0 ? "above" : "below") + " it") + ".";
   }
   function openEdit(id) {
     var it = state.items.find(function (x) { return x.id === id; });
@@ -1759,7 +1813,10 @@
     $("eImg").style.visibility = it.image ? "visible" : "hidden";
     $("eName").textContent = it.name;
     $("eMeta").textContent = [it.set, it.number,
-      it.marketPrice != null ? "Market " + money(it.marketPrice) : ""]
+      it.marketPrice != null
+        ? (isGraded(it.condition) ? "Raw market " : "Market ") + money(it.marketPrice) : "",
+      isGraded(it.condition) && it.gradedValue != null
+        ? it.condition + " value " + money(it.gradedValue) : ""]
       .filter(Boolean).join(" · ");
     $("eCondition").value = it.condition;
     setEditPaid(it.paidStatus || (it.costBasisPer > 0 ? "paid" : "owned"));
@@ -1767,6 +1824,8 @@
       ? (it.owedPer != null ? it.owedPer : "")
       : (it.costBasisPer ? it.costBasisPer : "");
     $("eAsk").value = it.askPrice != null ? it.askPrice : "";
+    $("eGradedValue").value = it.gradedValue != null ? it.gradedValue : "";
+    syncGradedBox(it);
     askHint(it);
     $("eQty").textContent = state.editQty;
     $("eBinder").value = it.collection || "inventory";
@@ -1789,6 +1848,7 @@
     Array.prototype.forEach.call($("eCondChips").querySelectorAll("[data-econd]"),
       function (el) { el.addEventListener("click", function () {
         $("eCondition").value = el.dataset.econd;
+        syncGradedBox(it); askHint(it);
         Array.prototype.forEach.call($("eCondChips").children, function (c) {
           c.classList.toggle("sel", c === el);
         });
@@ -1814,6 +1874,9 @@
   $("eAsk").addEventListener("input", function () {
     askHint(state.items.find(function (x) { return x.id === state.editId; }));
   });
+  $("eGradedValue").addEventListener("input", function () {
+    askHint(state.items.find(function (x) { return x.id === state.editId; }));
+  });
   $("editSave").addEventListener("click", async function () {
     if (!state.editId) return;
     var btn = $("editSave");
@@ -1829,6 +1892,7 @@
           paidStatus: state.editPaid,
           paidPer: $("ePaidPer").value === "" ? 0 : Number($("ePaidPer").value),
           askPrice: $("eAsk").value === "" ? null : Number($("eAsk").value),
+          gradedValue: $("eGradedValue").value === "" ? null : Number($("eGradedValue").value),
           notes: $("eNotes").value.trim(),
         }),
       }));
