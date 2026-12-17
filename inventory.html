@@ -312,7 +312,7 @@
         <div class="field">
           <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
           <label for="manualQuery" class="sr-only">Card name or number</label>
-          <input id="manualQuery" type="search" inputmode="search" placeholder="Or type a card name or number" enterkeyhint="search">
+          <input id="manualQuery" type="search" inputmode="search" placeholder="No photo? Type name or number" enterkeyhint="search">
           <button type="button" class="go-btn" id="manualBtn">Search</button>
         </div>
         <div class="game-toggle" role="radiogroup" aria-label="Game">
@@ -332,8 +332,8 @@
       <button type="button" class="back" id="backToHome">‹ Scan a different card</button>
       <div id="identifyNote"></div>
       <div id="matchBox" class="hidden">
-        <div class="step-label">Step 1 · Tap your exact card</div>
-        <h2 class="block-title">Which exact card is it?</h2>
+        <div class="step-label">Step 1 · Is it this card?</div>
+        <h2 class="block-title">Is it this card? Tap the exact one</h2>
         <p class="muted small">Tap a card to see its prices and sales activity.</p>
         <div id="matches"></div>
       </div>
@@ -353,51 +353,48 @@
         <div id="estimate"></div>
 
         <div class="add-box" id="addBox">
-          <div class="step-label" style="margin-top:0">Add to my inventory</div>
-          <div class="seg" id="paidSeg" role="radiogroup" aria-label="Did you pay for it?">
+          <div class="step-label" style="margin-top:0">Did you buy it or sell it?</div>
+          <div class="seg" id="buySellSeg" role="radiogroup" aria-label="Did you buy it or sell it from your inventory?">
+            <button type="button" data-buysell="buy" role="radio" aria-checked="true">I bought it</button>
+            <button type="button" data-buysell="sell" role="radio" aria-checked="false">I sold it</button>
+          </div>
+          <p class="hint" id="marketLine" style="margin:8px 0 0"></p>
+          <div class="seg" id="paidSeg" role="radiogroup" aria-label="Did you pay for it?" style="margin-top:10px">
             <button type="button" data-paid="paid" role="radio" aria-checked="true">I paid</button>
             <button type="button" data-paid="unpaid" role="radio" aria-checked="false">Not paid yet</button>
             <button type="button" data-paid="owned" role="radio" aria-checked="false">Already owned</button>
           </div>
+          <div class="step-label">Quick price — % of market</div>
+          <div class="presets" id="presets"></div>
           <div class="add-grid">
             <div id="paidAmtBox">
               <label class="flab" for="fPrice" id="fPriceLabel">Paid ($ per card)</label>
               <input id="fPrice" class="price-input" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
             </div>
-            <div>
+            <div id="askBox">
               <label class="flab" for="fAsk">My selling price ($)</label>
               <input id="fAsk" class="price-input" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Optional">
+              <div class="presets" id="askPresets" style="margin-top:6px"></div>
             </div>
             <div>
-              <label class="flab" for="fQty">Quantity</label>
-              <input id="fQty" type="number" min="1" step="1" value="1" inputmode="numeric">
-            </div>
-            <div>
-              <label class="flab" for="fCondition">Condition / grade</label>
-              <select id="fCondition">
-                <option>Raw</option><option>Near Mint</option><option>Lightly Played</option><option>Moderately Played</option>
-                <option>Heavily Played</option><option>Damaged</option>
-                <option>PSA 10</option><option>PSA 9</option><option>PSA 8</option>
-                <option>BGS 10</option><option>BGS 9.5</option><option>BGS 9</option>
-              </select>
+              <label class="flab">Quantity</label>
+              <div class="qty-row">
+                <button type="button" id="qtyDec" aria-label="One less">−</button>
+                <b id="qtyVal">1</b>
+                <button type="button" id="qtyInc" aria-label="One more">＋</button>
+              </div>
+              <input id="fQty" type="hidden" value="1">
+              <input id="fCondition" type="hidden" value="Near Mint">
             </div>
           </div>
           <div class="grade-chips" id="destChips" aria-label="Where this card goes" style="margin-top:10px"></div>
-          <button class="ig-btn continue" id="quickAddBtn" type="button">＋ Add to inventory</button>
+          <button class="ig-btn continue" id="quickAddBtn" type="button">Save purchase</button>
           <div id="logMsg" role="status" aria-live="polite"></div>
           <details class="more-opts">
             <summary>More options — offer %, deal, wishlist</summary>
             <h2 class="question" id="offerTitle">Your offer</h2>
-            <div class="presets" id="presets"></div>
-            <label class="flab" for="fVariant">Printing / variant <span class="opt">(optional)</span></label>
-            <input id="fVariant" type="text" placeholder="Holo, reverse holo, 1st edition…">
-            <label class="flab" for="fRound">Rounding</label>
-            <select id="fRound">
-              <option value="exact">Exact cents</option>
-              <option value="dollar">Nearest $1</option>
-              <option value="five">Nearest $5</option>
-              <option value="down">Down to $1</option>
-            </select>
+            <input id="fVariant" type="hidden">
+            <input id="fRound" type="hidden" value="exact">
             <button class="ghost-btn ghost-wide" id="addToDealBtn" type="button">Add to deal instead</button>
             <button class="ghost-btn ghost-wide" id="addScanNextBtn" type="button">Add to deal + scan next card</button>
             <button class="btn ghost" id="wishBtn" type="button" style="margin-top:10px">☆ Add to wishlist at this price</button>
@@ -415,12 +412,12 @@
 
       <div class="deal-form">
         <div id="destBox">
-          <label class="flab" for="destSelect">Cards you get go to</label>
-          <select id="destSelect"></select>
+          <label class="flab">Cards you get go to</label>
+          <div class="grade-chips" id="destChipsDeal"></div><input id="destSelect" type="hidden" value="inventory">
         </div>
         <div id="sourceBox">
-          <label class="flab" for="sourceSelect">Cards you give come from</label>
-          <select id="sourceSelect"></select>
+          <label class="flab">Cards you give come from</label>
+          <div class="grade-chips" id="sourceChipsDeal"></div><input id="sourceSelect" type="hidden" value="inventory">
         </div>
         <div id="cashBox" class="hidden">
           <label class="flab" for="cashInput">Cash difference ($ — positive: they pay you)</label>
@@ -530,13 +527,9 @@
           <div><div class="nm" id="eName"></div><div class="meta" id="eMeta"></div></div>
           <button type="button" class="x" id="editClose" aria-label="Close">×</button>
         </div>
-        <label class="flab" for="eCondition">Condition / grade</label>
-        <select id="eCondition">
-          <option>Raw</option><option>Near Mint</option><option>Lightly Played</option><option>Moderately Played</option>
-          <option>Heavily Played</option><option>Damaged</option>
-          <option>PSA 10</option><option>PSA 9</option><option>PSA 8</option>
-          <option>BGS 10</option><option>BGS 9.5</option><option>BGS 9</option>
-        </select>
+        <label class="flab">Condition / grade</label>
+        <div class="grade-chips" id="eCondChips"></div>
+        <input id="eCondition" type="hidden" value="Near Mint">
         <label class="flab">Did you pay for it?</label>
         <div class="seg" id="ePaidSeg" role="radiogroup" aria-label="Paid status">
           <button type="button" data-epaid="paid" role="radio">I paid</button>
@@ -564,12 +557,12 @@
             </div>
           </div>
           <div>
-            <label class="flab" for="eBinder">Binder</label>
-            <select id="eBinder"></select>
+            <label class="flab">Binder</label>
+            <div class="grade-chips" id="eBinderChips"></div>
+            <input id="eBinder" type="hidden" value="inventory">
           </div>
         </div>
-        <label class="flab" for="eNotes">Notes <span class="opt">(optional)</span></label>
-        <input id="eNotes" type="text" placeholder="Where it's from, who it's for…">
+        <input id="eNotes" type="hidden">
         <button class="ig-btn continue" id="editSave" type="button">Save</button>
         <div id="editMsg" role="status" aria-live="polite"></div>
         <div class="sheet-links">
@@ -597,7 +590,7 @@
     <a href="https://www.instagram.com/elitetrading.club/" target="_blank" rel="noopener noreferrer">Instagram @elitetrading.club</a>
   </footer>
 
-  <script src="/inventory.js?v=10" defer></script>
+  <script src="/inventory.js?v=9" defer></script>
   <script src="/retro.js?v=2" defer></script>
   <script src="/elite.js?v=2" defer></script>
 </body>

@@ -89,55 +89,12 @@
         <li>Bronze 0 · Silver 100 · Gold 250. Rewards and perks are redeemable for store perks; ask the club for details.</li>
       </ul>
 
-      <form id="logForm" class="log-form" novalidate>
+      <section class="block">
         <h2 class="block-title">Log a card</h2>
-        <p class="hint">Only cards you bought from Elite Trading Club or sold to us.</p>
-
-        <div class="game-toggle" role="radiogroup" aria-label="Type">
-          <button type="button" class="chip" role="radio" aria-checked="true" data-type="bought">Bought from us</button>
-          <button type="button" class="chip" role="radio" aria-checked="false" data-type="sold">Sold to us</button>
-        </div>
-        <div class="game-toggle" role="radiogroup" aria-label="Game">
-          <button type="button" class="chip" role="radio" aria-checked="true" data-game="pokemon">Pokémon</button>
-          <button type="button" class="chip" role="radio" aria-checked="false" data-game="onepiece">One Piece</button>
-        </div>
-
-        <div class="rel">
-          <label class="flab" for="cardName">Card name</label>
-          <input id="cardName" type="text" placeholder="Start typing a name" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="cardSuggest" aria-expanded="false">
-          <ul id="cardSuggest" class="suggest" role="listbox" hidden></ul>
-        </div>
-        <div class="row2">
-          <div>
-            <label class="flab" for="cardSet">Set</label>
-            <input id="cardSet" type="text" placeholder="Set">
-          </div>
-          <div>
-            <label class="flab" for="cardNumber">Number</label>
-            <input id="cardNumber" type="text" placeholder="e.g. 025">
-          </div>
-        </div>
-        <input id="productId" type="hidden">
-        <label class="flab" for="cardCond">Condition or grade</label>
-        <input id="cardCond" type="text" placeholder="Near Mint, PSA 10, …">
-        <div class="row2">
-          <div>
-            <label class="flab" for="cardPrice">Price (USD)</label>
-            <input id="cardPrice" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00">
-          </div>
-          <div>
-            <label class="flab" for="cardDate">Date</label>
-            <input id="cardDate" type="date">
-          </div>
-        </div>
-        <label class="flab" for="cardRef">Order or receipt reference <span class="opt">(optional, +5)</span></label>
-        <input id="cardRef" type="text" placeholder="Order number">
-        <label class="flab" for="cardPhoto">Photo <span class="opt">(optional, +5)</span></label>
-        <input id="cardPhoto" type="file" accept="image/*">
-        <p id="photoName" class="hint"></p>
-        <p id="logMsg" class="sub-msg" role="status" aria-live="polite"></p>
-        <button type="submit" class="ig-btn" id="logGo">Save entry</button>
-      </form>
+        <p class="hint">Just take a picture — we recognize it, you tap the exact card, say if you bought or sold it and for how much. Market and markdown calculate themselves.</p>
+        <a class="ig-btn" href="/inventory" style="display:block;text-align:center;text-decoration:none">📷 Scan a card</a>
+        <p class="hint" style="text-align:center;margin-top:8px">No photo? <a href="/inventory">Search by name instead</a></p>
+      </section>
 
       <section class="block">
         <h2 class="block-title">Your cards</h2>
@@ -151,7 +108,7 @@
     <p>Educational community only. Nothing on this site is financial advice or a promise of results.</p>
   </footer>
 
-  <script src="/profile.js?v=1" defer></script>
+  <script src="/profile.js?v=2" defer></script>
   <script src="/ghosts.js?v=3" defer></script>
   <script src="/retro.js?v=2" defer></script>
   <script src="/elite.js?v=2" defer></script>
