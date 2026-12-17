@@ -25,10 +25,11 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/img/icon-192.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
-  <link rel="stylesheet" href="/styles.css?v=8">
+  <link rel="stylesheet" href="/styles.css?v=9">
 </head>
 <body>
   <nav class="tabs" aria-label="Main">
+    <a class="brand-ghost" href="/" aria-label="Elite Trading Club home"><img src="/img/ghost.png" width="34" height="44" alt=""></a>
     <a href="/" aria-current="page">Home</a>
     <a href="/search">Search</a>
     <a href="/profile">Rewards</a>
@@ -76,6 +77,7 @@
       <span>Follow @elitetrading.club on Instagram</span>
     </a>
 
+    <div class="ticker" aria-hidden="true"><div class="ticker-track"><span>Community <b>✦</b></span><span>Signals <b>✦</b></span><span>Education <b>✦</b></span><span>Scan a card <b>✦</b></span><span>Elite Trading Club <b>✦</b></span><span>Community <b>✦</b></span><span>Signals <b>✦</b></span><span>Education <b>✦</b></span><span>Scan a card <b>✦</b></span><span>Elite Trading Club <b>✦</b></span></div></div>
     <ul class="features">
       <li class="fade">
         <h2>Community</h2>
@@ -97,5 +99,6 @@
     <p>Educational community only. Nothing on this site is financial advice or a promise of results.</p>
   </footer>
   <script src="/subscribe.js?v=1" defer></script>
+  <script>document.querySelector('.mascot')?.addEventListener('click',e=>{const m=e.currentTarget;m.classList.remove('boo');void m.offsetWidth;m.classList.add('boo')});</script>
 </body>
 </html>
