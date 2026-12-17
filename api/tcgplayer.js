@@ -65,7 +65,10 @@ module.exports = async (req, res) => {
             lowest = { price: exact.lowestPrice, listings: exact.listings,
               marketPrice: exact.marketPrice, url: exact.url };
           }
-          const others = products.filter((x) => x.id !== Number(id)).slice(0, 5);
+          const num = (cleanQuery(q).match(/[A-Z]{2,3}\d{2}-\d{3}|\d{1,3}\/\d{2,3}/i) || [])[0];
+          const others = products.filter((x) => x.id !== Number(id))
+            .sort((a, b) => (num && b.number === num) - (num && a.number === num))
+            .slice(0, 5);
           const got = await Promise.allSettled(others.map(async (x) => {
             const s = await latestSales(x.id).catch(() => []);
             return { product: x, sales: s.slice(0, 5) };
