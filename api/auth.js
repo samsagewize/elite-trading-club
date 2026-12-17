@@ -4,6 +4,18 @@ const auth = require("./_auth");
 const rewards = require("./_rewards");
 const store = require("./_store");
 
+// Leaderboard shows real members only: verification/test/demo accounts
+// created while building the app never appear, even with cards logged.
+function isTestAccount(u) {
+  const email = String(u.email || "").toLowerCase();
+  const name = String(u.name || "").toLowerCase().trim();
+  if (/@(example|test|demo|localhost)\./.test(email)) return true;
+  if (/(^|[._-])(test|tester|testing|demo|sample|seed|fixture|qa|pts)([._-]|@)/.test(email)) return true;
+  if (/\b(test|tester|testing|demo|sample|seed|fixture)\b/.test(name)) return true;
+  if (/^(pts|points|binder|leaderboard|scan|inventory|profile|referral|elite|etc)[\s._-]*(test|tester|new|demo|user|account)?$/.test(name)) return true;
+  return false;
+}
+
 function readBody(req) {
   let b = req.body;
   if (typeof b === "string") { try { b = JSON.parse(b); } catch { b = {}; } }
@@ -26,6 +38,7 @@ module.exports = async (req, res) => {
           store.readJSON(`inventory/${u.id}.json`).catch(() => null)));
         chunk.forEach((u, j) => {
           if (u.leaderboardOptIn === false) return;
+          if (isTestAccount(u)) return;
           const items = (invs[j] && invs[j].items) || [];
           let cards = 0, value = 0;
           for (const it of items) {
