@@ -95,3 +95,27 @@
 .cb-edit{position:absolute;top:8px;right:8px;z-index:2;min-height:42px;padding:0 13px;border-radius:999px;border:1px solid rgba(200,255,61,.6);background:rgba(10,12,14,.85);color:#c8ff3d;font:inherit;font-weight:900;cursor:pointer}
 .cb-card.has-img{background-size:cover;background-position:center}
 .cb-card .cb-ghost svg{width:44px;height:auto;display:block}
+
+/* Binder Trade / Selling */
+.binder-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.binder-actions button{min-height:56px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:#1d2027;color:#fff;font:inherit;font-size:1.05rem;font-weight:900;cursor:pointer}
+.binder-actions button.sel{background:#c8ff3d;color:#10130a;border-color:#c8ff3d}
+.binder-select-bar{background:#14161c;border:1px solid rgba(200,255,61,.45);border-radius:16px;padding:12px;margin-bottom:12px;text-align:center}
+.binder-select-bar p{margin:0 0 10px;font-weight:900}
+.binder-select-bar>div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.binder-select-bar button{min-height:50px;border-radius:999px;font:inherit;font-weight:900;cursor:pointer}
+#binderSelectCancel{border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff}
+#binderSelectGo{border:0;background:#c8ff3d;color:#10130a}
+#binderSelectGo:disabled{opacity:.4}
+.pocket.picked{border-color:#c8ff3d;box-shadow:0 0 0 2px #c8ff3d inset}
+.pocket .check{position:absolute;top:5px;left:5px;z-index:2;background:#c8ff3d;color:#10130a;border-radius:50%;width:24px;height:24px;line-height:24px;font-weight:900}
+.pocket.dim{opacity:.45}
+.deal-line{border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:12px;margin-bottom:12px;text-align:left}
+.deal-head{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.deal-head img,.deal-head .noimg{width:54px;aspect-ratio:63/88;object-fit:contain;border-radius:6px;background:#08090b;flex:0 0 auto}
+.deal-head .noimg{display:flex;align-items:center;justify-content:center}
+.deal-head b{display:block}
+.deal-head span{color:#a7a7b3;font-size:.85rem}
+.deal-profit{font-weight:900;color:#c8ff3d;margin:10px 0 0}
+.deal-qty{justify-content:flex-start;margin-top:6px}
+.deal-totals{margin-top:14px}

@@ -28,7 +28,7 @@
   <meta name="apple-mobile-web-app-title" content="Elite Trading Club">
   <link rel="stylesheet" href="/styles.css?v=10">
   <link rel="stylesheet" href="/elite.css?v=12">
-  <link rel="stylesheet" href="/binder.css?v=4">
+  <link rel="stylesheet" href="/binder.css?v=5">
 <script>/* Kill stale service worker/caches (removed MODERN button kept reappearing) */
 (function(){try{
 if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister();});});}
@@ -86,6 +86,17 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
         </div>
         <div class="binder-open">
           <div class="binder-book" id="binderBook">
+            <div class="binder-actions">
+              <button type="button" id="binderTradeBtn">🔁 Trade</button>
+              <button type="button" id="binderSellBtn">💵 Selling</button>
+            </div>
+            <div class="binder-select-bar" id="binderSelectBar" hidden>
+              <p id="binderSelectMsg" role="status" aria-live="polite"></p>
+              <div>
+                <button type="button" id="binderSelectCancel">Cancel</button>
+                <button type="button" id="binderSelectGo" disabled>Continue</button>
+              </div>
+            </div>
             <div class="binder-tabs" id="binderTabs" role="tablist" aria-label="Binder sections"></div>
             <div class="binder-page" id="binderPage"></div>
             <div class="binder-nav">
@@ -136,6 +147,6 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
   <script src="/ghosts.js?v=4" defer></script>
   <script src="/elite.js?v=9" defer></script>
   <script src="/profile-extra.js?v=4" defer></script>
-  <script src="/binder.js?v=5" defer></script>
+  <script src="/binder.js?v=6" defer></script>
 </body>
 </html>

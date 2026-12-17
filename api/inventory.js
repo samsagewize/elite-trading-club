@@ -622,6 +622,79 @@ module.exports = async (req, res) => {
       return send(res, 200, payload(data, { transaction: txn, points }));
     }
 
+    // Binder Trade / Selling: pick exact cards already in the binder by
+    // itemId, confirm price received (sell) or trade value + cash
+    // difference (trade). Decrements those exact items, records Sold
+    // activity (dealMode sell|trade). Trade card value is consideration,
+    // not cash — only cashToYou moves money in/out (see summarize).
+    if (action === "binder-deal") {
+      const mode = b.mode === "trade" ? "trade" : b.mode === "sell" ? "sell" : null;
+      if (!mode) return send(res, 400, { error: "Pick Trade or Selling." });
+      const rawLines = Array.isArray(b.lines) ? b.lines.slice(0, 50) : [];
+      if (!rawLines.length) {
+        return send(res, 400, { error: "Select at least one card from your binder." });
+      }
+      const seen = new Set();
+      const lines = [];
+      for (const raw of rawLines) {
+        const l = raw && typeof raw === "object" ? raw : {};
+        const item = data.items.find((it) => it.id === String(l.itemId || ""));
+        const qty = quantity(l.quantity);
+        const pricePer = money(l.pricePer, null);
+        if (!item || seen.has(item.id) || !qty || pricePer === null) {
+          return send(res, 400, { error: "Check the selected cards, quantities and prices." });
+        }
+        if (qty > item.quantity) {
+          return send(res, 400, {
+            error: `You only have ${item.quantity} × ${item.name} in your binder.`,
+          });
+        }
+        seen.add(item.id);
+        lines.push({ item, qty, pricePer });
+      }
+      const ctx = {
+        dealId: newId(), dealMode: mode, date: isoDate(b.date),
+        note: str(b.note, 200), now,
+      };
+      const txns = lines.map(({ item, qty, pricePer }) => {
+        const total = round2(qty * pricePer);
+        const profit = round2(total - (item.costBasisPer || 0) * qty);
+        const txn = {
+          id: newId(), type: "sell", dealId: ctx.dealId, dealMode: mode,
+          collection: item.collection || "inventory", itemId: item.id,
+          card: pickCard(item), condition: item.condition, quantity: qty,
+          pricePer, fees: 0, shipping: 0, total, profit,
+          date: ctx.date, note: ctx.note, createdAt: now,
+        };
+        item.quantity -= qty;
+        return txn;
+      });
+      data.items = data.items.filter((it) => it.quantity > 0);
+      const cashToYou = mode === "trade" ? signedMoney(b.cashToYou) : 0;
+      if (cashToYou !== 0) {
+        txns.push({
+          id: newId(), type: "cash", dealId: ctx.dealId, dealMode: mode,
+          collection: null, itemId: null,
+          card: { productId: null, game: "pokemon", name: "Cash difference",
+                  set: "", number: "", variant: "", image: "" },
+          condition: "", quantity: 1, pricePer: Math.abs(cashToYou),
+          fees: 0, shipping: 0, total: cashToYou, profit: null,
+          date: ctx.date, note: ctx.note, createdAt: now,
+        });
+      }
+      data.transactions = [...txns, ...data.transactions];
+      await saveData(user.id, data);
+      const points = await awardPoints(user,
+        lines.map(({ item, qty }) => ({ card: item, qty, hasPhoto: false })),
+        b, ctx.dealId, ctx.date);
+      return send(res, 200, payload(data, {
+        deal: { id: ctx.dealId, mode, cashToYou,
+          giveTotal: round2(lines.reduce((s, l) => s + l.qty * l.pricePer, 0)),
+          transactions: txns },
+        points,
+      }));
+    }
+
     if (action === "deal") {
       const mode = ["buy", "sell", "trade"].includes(b.mode) ? b.mode : null;
       if (!mode) return send(res, 400, { error: "Pick buy, sell or trade." });

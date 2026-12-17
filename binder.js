@@ -5,7 +5,7 @@
   var wrap = document.getElementById("binderWrap");
   if (!wrap) return;
   var PER_PAGE = 9;
-  var state = { tab: "inventory", page: 0, items: [], txns: [], binders: [], summary: {}, mainCover: null, loaded: false };
+  var state = { tab: "inventory", page: 0, items: [], txns: [], binders: [], summary: {}, mainCover: null, loaded: false, dealMode: null, selected: {} };
 
   function esc(v) {
     return String(v == null ? "" : v)
@@ -63,7 +63,7 @@
         number: it.number, variant: it.variant, image: it.image,
         condition: it.condition, quantity: it.quantity,
         paidPer: it.paidStatus === "unpaid" ? it.owedPer : it.costBasisPer,
-        paidStatus: it.paidStatus, askPrice: it.askPrice,
+        costBasisPer: it.costBasisPer, paidStatus: it.paidStatus, askPrice: it.askPrice,
         marketPrice: it.marketPrice, gradedValue: it.gradedValue,
         collection: it.collection || "inventory",
       };
@@ -94,8 +94,12 @@
             : "Set " + e.condition + " value")
         : e.marketPrice != null ? money(e.marketPrice) + " market" : "")
       : (e.kind === "buy" ? "Paid " + money(e.pricePer) : "Sold " + money(e.pricePer));
-    return '<button type="button" class="pocket" data-idx="' + idx + '" aria-label="' +
+    var picked = state.dealMode && e.kind === "item" && state.selected[e.itemId];
+    return '<button type="button" class="pocket' + (picked ? " picked" : "") +
+      (state.dealMode && e.kind !== "item" ? " dim" : "") + '" data-idx="' + idx +
+      '" aria-pressed="' + (picked ? "true" : "false") + '" aria-label="' +
       esc(e.name || "Card") + '">' +
+      (picked ? '<span class="check" aria-hidden="true">✓</span>' : "") +
       (e.quantity > 1 ? '<span class="qty">×' + e.quantity + "</span>" : "") +
       (e.image ? '<img src="' + esc(e.image) + '" alt="" loading="lazy">'
         : '<span class="noimg" aria-hidden="true">👻</span>') +
@@ -122,7 +126,14 @@
       for (var k = slice.length; k < PER_PAGE; k++) html += '<div class="pocket empty" aria-hidden="true">·</div>';
       page.innerHTML = html;
       Array.prototype.forEach.call(page.querySelectorAll(".pocket[data-idx]"), function (el) {
-        el.addEventListener("click", function () { openCard(list[Number(el.dataset.idx)]); });
+        el.addEventListener("click", function () {
+          var e = list[Number(el.dataset.idx)];
+          if (state.dealMode && e.kind === "item") {
+            if (state.selected[e.itemId]) delete state.selected[e.itemId];
+            else state.selected[e.itemId] = true;
+            renderPage(false); updateSelectBar();
+          } else if (!state.dealMode) openCard(e);
+        });
       });
     }
     if (flip) { page.classList.remove("flip"); void page.offsetWidth; page.classList.add("flip"); }
@@ -305,6 +316,235 @@
       }
     });
   }
+
+  /* ---- Trade / Selling from inside the binder ----
+     Tap Trade or Selling -> select card(s) from the pockets -> info
+     panel (paid, market/PSA value, your price, profit, % offers) ->
+     confirm quantity + price received / trade value (+ cash
+     difference) -> saves Sold activity and updates inventory. */
+  function selectedEntries() {
+    return state.items.filter(function (it) { return state.selected[it.id]; })
+      .map(function (it) {
+        return {
+          kind: "item", itemId: it.id, name: it.name, set: it.set,
+          number: it.number, variant: it.variant, image: it.image,
+          condition: it.condition, quantity: it.quantity,
+          paidPer: it.paidStatus === "unpaid" ? it.owedPer : it.costBasisPer,
+          costBasisPer: it.costBasisPer, paidStatus: it.paidStatus,
+          askPrice: it.askPrice, marketPrice: it.marketPrice,
+          gradedValue: it.gradedValue, collection: it.collection || "inventory",
+        };
+      });
+  }
+  function valueBase(e) {
+    return isGraded(e.condition)
+      ? (e.gradedValue != null ? e.gradedValue : null)
+      : (e.marketPrice != null ? e.marketPrice : null);
+  }
+  function updateSelectBar() {
+    var bar = $("binderSelectBar"); if (!bar) return;
+    var n = Object.keys(state.selected).length;
+    bar.hidden = !state.dealMode;
+    if (!state.dealMode) return;
+    var verb = state.dealMode === "trade" ? "trading" : "selling";
+    $("binderSelectMsg").textContent = n
+      ? n + (n === 1 ? " card" : " cards") + " selected — tap Continue"
+      : "Select the card you're " + verb + " — tap it in your binder";
+    var go = $("binderSelectGo");
+    go.disabled = !n;
+    go.textContent = n ? "Continue (" + n + ")" : "Continue";
+    $("binderTradeBtn").classList.toggle("sel", state.dealMode === "trade");
+    $("binderSellBtn").classList.toggle("sel", state.dealMode === "sell");
+  }
+  function startDeal(mode) {
+    state.dealMode = state.dealMode === mode ? null : mode;
+    state.selected = {};
+    if (state.dealMode && (state.tab === "bought" || state.tab === "sold")) {
+      state.tab = "inventory"; state.page = 0; renderTabs();
+    }
+    renderPage(false); updateSelectBar();
+  }
+  function endDeal() {
+    state.dealMode = null; state.selected = {};
+    renderPage(false); updateSelectBar();
+  }
+  function openDealSheet() {
+    var mode = state.dealMode;
+    var picks = selectedEntries();
+    if (!mode || !picks.length) return;
+    var lines = picks.map(function (e) {
+      var base = valueBase(e);
+      return { e: e, qty: 1, base: base,
+        price: e.askPrice != null ? e.askPrice
+          : base != null ? base : (e.paidPer || 0) };
+    });
+    var cashDir = 1; /* trade: +1 they pay me, -1 I pay them */
+    var sheet = document.createElement("div");
+    sheet.className = "binder-sheet";
+    sheet.setAttribute("role", "dialog");
+    sheet.setAttribute("aria-label", mode === "trade" ? "Trade cards" : "Sell cards");
+    sheet.innerHTML = '<div class="card">' +
+      "<h3>" + (mode === "trade" ? "🔁 You're trading" : "💵 You're selling") + "</h3>" +
+      '<p class="meta">Check the info, set your price, confirm.</p>' +
+      lines.map(function (l, i) {
+        var e = l.e;
+        return '<div class="deal-line" data-line="' + i + '">' +
+          '<div class="deal-head">' +
+          (e.image ? '<img src="' + esc(e.image) + '" alt="">'
+            : '<span class="noimg">👻</span>') +
+          "<div><b>" + esc(e.name || "Card") + "</b><span>" +
+          esc([e.number, e.condition, binderName(e.collection) ||
+            (e.collection === "stash" ? "Show stash" :
+             e.collection === "hidden" ? "Hidden" : "My inventory")]
+            .filter(Boolean).join(" · ")) + "</span></div></div>" +
+          '<div class="binder-rows">' +
+          row("You paid (each)", e.paidStatus === "unpaid"
+            ? money(e.paidPer) + " (not paid yet)"
+            : e.paidStatus === "owned" ? "Already owned" : money(e.paidPer)) +
+          row(isGraded(e.condition) ? e.condition + " value (yours)" : "Market price",
+            l.base != null ? money(l.base)
+              : isGraded(e.condition) ? "Not set — type your price below" : null) +
+          (isGraded(e.condition) && e.marketPrice != null
+            ? row("Raw market (ungraded)", money(e.marketPrice)) : "") +
+          row("Your selling price", e.askPrice != null ? money(e.askPrice) : "Not set") +
+          "</div>" +
+          (l.base != null
+            ? '<div class="bedit-chips deal-pcts" role="group" aria-label="Percent of value">' +
+              [70, 80, 90, 100].map(function (p) {
+                return '<button type="button" data-pct="' + p + '">' + p + "% · " +
+                  money(Math.round(l.base * p) / 100) + "</button>";
+              }).join("") + "</div>"
+            : "") +
+          '<div class="bedit-grid">' +
+          '<label>' + (mode === "trade" ? "Trade value (each) $" : "You get (each) $") +
+          '<input class="deal-price" type="number" inputmode="decimal" min="0" step="0.01" value="' +
+          l.price + '"></label>' +
+          '<label>How many? (you have ' + e.quantity + ")" +
+          '<span class="bedit-qty deal-qty"><button type="button" class="dq-minus" aria-label="One less">−</button>' +
+          '<b class="dq-val">1</b><button type="button" class="dq-plus" aria-label="One more">+</button></span></label>' +
+          "</div>" +
+          '<p class="deal-profit" aria-live="polite"></p></div>';
+      }).join("") +
+      (mode === "trade"
+        ? '<p class="bedit-label">Cash difference</p>' +
+          '<div class="bedit-chips" id="dealCashDir" role="group" aria-label="Cash difference direction">' +
+          '<button type="button" data-dir="1" class="sel">They pay me</button>' +
+          '<button type="button" data-dir="-1">I pay them</button>' +
+          '<button type="button" data-dir="0">Even trade</button></div>' +
+          '<div class="bedit-grid" style="grid-template-columns:1fr"><label>Cash $' +
+          '<input id="dealCash" type="number" inputmode="decimal" min="0" step="0.01" value="0"></label></div>'
+        : "") +
+      '<div class="binder-rows deal-totals"></div>' +
+      '<p class="bedit-msg" role="status" aria-live="polite"></p>' +
+      '<button type="button" class="go" id="dealConfirm">' +
+      (mode === "trade" ? "Confirm trade" : "Confirm sale") + "</button>" +
+      '<button type="button" class="alt">Back to binder</button></div>';
+    document.body.appendChild(sheet);
+    function close() { sheet.remove(); }
+    sheet.addEventListener("click", function (ev) { if (ev.target === sheet) close(); });
+    sheet.querySelector(".alt").addEventListener("click", close);
+    function refresh() {
+      var total = 0, paidTotal = 0, profitTotal = 0;
+      lines.forEach(function (l, i) {
+        var box = sheet.querySelector('[data-line="' + i + '"]');
+        l.price = Number(box.querySelector(".deal-price").value) || 0;
+        box.querySelector(".dq-val").textContent = l.qty;
+        var profit = (l.price - (l.e.costBasisPer || 0)) * l.qty;
+        box.querySelector(".deal-profit").textContent =
+          "Profit on this card: " + (profit < 0 ? "−" : "+") + money(Math.abs(profit)) +
+          (l.base ? " · " + Math.round((l.price / l.base) * 100) + "% of value" : "");
+        total += l.price * l.qty;
+        paidTotal += (l.e.costBasisPer || 0) * l.qty;
+        profitTotal += profit;
+      });
+      var cash = mode === "trade"
+        ? cashDir * (Number(sheet.querySelector("#dealCash").value) || 0) : 0;
+      sheet.querySelector(".deal-totals").innerHTML =
+        row(mode === "trade" ? "Total trade value" : "You get", money(total)) +
+        row("You paid for these", money(paidTotal)) +
+        row("Profit", (profitTotal < 0 ? "−" : "+") + money(Math.abs(profitTotal))) +
+        (mode === "trade" && cash !== 0
+          ? row("Cash difference", (cash > 0 ? "They pay you " : "You pay them ") +
+              money(Math.abs(cash))) : "");
+    }
+    lines.forEach(function (l, i) {
+      var box = sheet.querySelector('[data-line="' + i + '"]');
+      box.querySelector(".deal-price").addEventListener("input", refresh);
+      box.querySelector(".dq-minus").addEventListener("click", function () {
+        l.qty = Math.max(1, l.qty - 1); refresh();
+      });
+      box.querySelector(".dq-plus").addEventListener("click", function () {
+        l.qty = Math.min(l.e.quantity || 1, l.qty + 1); refresh();
+      });
+      Array.prototype.forEach.call(box.querySelectorAll("[data-pct]"), function (btn) {
+        btn.addEventListener("click", function () {
+          box.querySelector(".deal-price").value =
+            Math.round(l.base * Number(btn.dataset.pct)) / 100;
+          Array.prototype.forEach.call(box.querySelectorAll("[data-pct]"), function (x) {
+            x.classList.toggle("sel", x === btn);
+          });
+          refresh();
+        });
+      });
+    });
+    if (mode === "trade") {
+      sheet.querySelector("#dealCash").addEventListener("input", refresh);
+      Array.prototype.forEach.call(sheet.querySelectorAll("#dealCashDir button"), function (btn) {
+        btn.addEventListener("click", function () {
+          cashDir = Number(btn.dataset.dir);
+          if (cashDir === 0) sheet.querySelector("#dealCash").value = 0;
+          Array.prototype.forEach.call(sheet.querySelectorAll("#dealCashDir button"), function (x) {
+            x.classList.toggle("sel", x === btn);
+          });
+          refresh();
+        });
+      });
+    }
+    refresh();
+    sheet.querySelector("#dealConfirm").addEventListener("click", async function () {
+      var btn = sheet.querySelector("#dealConfirm");
+      var msg = sheet.querySelector(".bedit-msg");
+      btn.disabled = true; btn.textContent = "Saving…"; msg.textContent = "";
+      try {
+        var cash = mode === "trade"
+          ? cashDir * (Number(sheet.querySelector("#dealCash").value) || 0) : 0;
+        var r = await fetch("/api/inventory", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "binder-deal", mode: mode, cashToYou: cash,
+            saveId: "binder-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+            lines: lines.map(function (l) {
+              return { itemId: l.e.itemId, quantity: l.qty, pricePer: l.price };
+            }),
+          }),
+        });
+        var d = await r.json().catch(function () { return {}; });
+        if (!r.ok) throw new Error(d.error || "Could not save. Try again.");
+        var pts = d.points && d.points.awarded
+          ? " +" + d.points.awarded + " pts pending." : "";
+        close(); endDeal();
+        state.tab = "sold"; state.page = 0;
+        await load();
+        var bar = $("binderSelectBar");
+        bar.hidden = false;
+        $("binderSelectMsg").textContent =
+          (mode === "trade" ? "🔁 Trade saved — see it under Sold." + pts
+                            : "💵 Sale saved — see it under Sold." + pts);
+        $("binderSelectGo").disabled = true;
+        setTimeout(function () { if (!state.dealMode) bar.hidden = true; }, 6000);
+      } catch (err) {
+        msg.textContent = err.message;
+        btn.disabled = false;
+        btn.textContent = mode === "trade" ? "Confirm trade" : "Confirm sale";
+      }
+    });
+  }
+  var tradeBtn = $("binderTradeBtn"), sellBtn = $("binderSellBtn");
+  if (tradeBtn) tradeBtn.addEventListener("click", function () { startDeal("trade"); });
+  if (sellBtn) sellBtn.addEventListener("click", function () { startDeal("sell"); });
+  var selCancel = $("binderSelectCancel"), selGo = $("binderSelectGo");
+  if (selCancel) selCancel.addEventListener("click", endDeal);
+  if (selGo) selGo.addEventListener("click", openDealSheet);
 
   async function load() {
     try {
