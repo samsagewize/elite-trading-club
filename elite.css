@@ -109,3 +109,6 @@ body:not(.elite) .pts-pill{background:rgba(212,160,23,.14);color:var(--text)}
 .ref-row button{flex:0 0 auto;min-height:48px;padding:0 18px;border-radius:14px;border:0;
   background:var(--gold);color:var(--gold-ink);font:inherit;font-weight:900;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.elite-track{scroll-behavior:auto}}
+body.elite .act-panel{background:#14161c;border-color:rgba(200,255,61,.22)}
+body.elite .sales-chart{color:#c8ff3d}
+body.elite .act-row .amt{color:#c8ff3d}

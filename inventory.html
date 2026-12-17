@@ -12,7 +12,7 @@
   <link rel="manifest" href="/site.webmanifest">
   <link rel="stylesheet" href="/styles.css?v=8">
   <link rel="stylesheet" href="/retro.css?v=2">
-  <link rel="stylesheet" href="/elite.css?v=1">
+  <link rel="stylesheet" href="/elite.css?v=2">
   <script>try{if(localStorage.getItem("etc-retro")==="1")document.documentElement.classList.add("retro-early")}catch(e){}</script>
   <style>
     /* DeckTradr-style vendor POS, in the site's own language. One step per screen. */
@@ -74,21 +74,39 @@
       text-transform:uppercase;margin:16px 0 6px}
     .card-head{display:flex;gap:16px;align-items:center;margin:14px 0 4px}
     .card-head img{width:118px;height:165px;object-fit:cover;border-radius:8px;background:#1c1c22;flex-shrink:0}
-    .grade-chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
-    .grade-chips button{min-height:46px;padding:0 15px;border-radius:999px;
+    /* one compact scrollable row of grade chips — no bubble wall */
+    .grade-chips{display:flex;flex-wrap:nowrap;gap:6px;margin:6px -16px 0;padding:2px 16px 6px;
+      overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+    .grade-chips::-webkit-scrollbar{display:none}
+    .grade-chips button{flex:0 0 auto;min-height:38px;padding:0 13px;border-radius:999px;
       border:1px solid rgba(255,255,255,.18);background:transparent;color:var(--text);
-      font:inherit;font-weight:700;font-size:.9rem;cursor:pointer;-webkit-tap-highlight-color:transparent}
+      font:inherit;font-weight:700;font-size:.85rem;cursor:pointer;-webkit-tap-highlight-color:transparent}
     .grade-chips button.sel{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
-    .act-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;-webkit-overflow-scrolling:touch}
-    .act-tabs button{flex:0 0 auto;min-height:46px;padding:0 16px;border-radius:999px;
-      border:1px solid rgba(255,255,255,.18);background:transparent;color:var(--muted);
-      font:inherit;font-weight:750;font-size:.9rem;cursor:pointer;-webkit-tap-highlight-color:transparent}
+    /* compact Activity panel: chart + tabs + dense rows, right under the chips */
+    .act-panel{margin-top:8px;padding:10px 12px 6px;border:1px solid var(--line);
+      border-radius:14px;background:#101016}
+    .act-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+    .act-head h2{font-size:1rem;font-weight:800;margin:0}
+    .act-head .sum{color:var(--muted);font-size:.78rem;text-align:right}
+    .sales-chart{margin-top:4px;color:var(--gold)}
+    .sales-chart svg{display:block;width:100%;height:auto}
+    .sales-chart .axis{fill:var(--muted);font-size:9.5px;font-weight:650}
+    .sales-chart .pt{fill:currentColor}
+    .sales-chart .ln{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+    .sales-chart .ar{fill:currentColor;opacity:.13}
+    .chart-note{color:var(--muted);font-size:.82rem;padding:8px 0 2px}
+    .act-tabs{display:flex;gap:5px;overflow-x:auto;padding:6px 0 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+    .act-tabs::-webkit-scrollbar{display:none}
+    .act-tabs button{flex:0 0 auto;min-height:34px;padding:0 12px;border-radius:999px;
+      border:1px solid rgba(255,255,255,.16);background:transparent;color:var(--muted);
+      font:inherit;font-weight:750;font-size:.82rem;cursor:pointer;-webkit-tap-highlight-color:transparent}
     .act-tabs button.sel{background:var(--cyan);color:#06222e;border-color:var(--cyan)}
-    .act-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
-      padding:11px 2px;border-top:1px solid rgba(255,255,255,.06)}
-    .act-row .when{color:var(--muted);font-size:.82rem;overflow-wrap:anywhere}
-    .act-row .what{font-size:.92rem;overflow-wrap:anywhere}
-    .act-row .amt{font-weight:800;color:var(--gold);white-space:nowrap}
+    #activityList{max-height:264px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+    .act-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+      padding:6px 0;border-top:1px solid rgba(255,255,255,.06)}
+    .act-row .when{color:var(--muted);font-size:.76rem;overflow-wrap:anywhere}
+    .act-row .what{font-size:.85rem;line-height:1.3;overflow-wrap:anywhere}
+    .act-row .amt{font-weight:800;color:var(--gold);white-space:nowrap;font-size:.9rem}
     .act-row a{color:var(--cyan);font-weight:650}
     .src-links{display:flex;flex-wrap:wrap;gap:16px;padding:10px 2px}
     .src-links a{color:var(--cyan);font-weight:700;font-size:.92rem}
@@ -265,21 +283,24 @@
       <div id="cardMarket" class="hidden">
         <button type="button" class="back" id="backToMatches">‹ All possibilities</button>
         <div id="marketCard"></div>
-        <div class="step-label">Condition / grade</div>
-        <div class="grade-chips" id="gradeChips"></div>
-        <div class="step-label">Step 2 · Prices &amp; activity</div>
+        <div class="step-label">Condition / grade — tap one, activity updates below</div>
+        <div class="grade-chips" id="gradeChips" aria-label="Condition or grade"></div>
+        <div class="act-panel" id="actPanel">
+          <div class="act-head"><h2 id="actTitle">Activity</h2><div class="sum" id="actSummary"></div></div>
+          <div class="sales-chart" id="salesChart"></div>
+          <div class="act-tabs" id="actTabs"></div>
+          <div id="activityList"></div>
+        </div>
+        <div class="step-label">Step 2 · Prices by place</div>
         <div id="sources"></div>
         <div id="estimate"></div>
-        <h2 class="block-title" style="margin-top:18px">Activity</h2>
-        <div class="act-tabs" id="actTabs"></div>
-        <div id="activityList"></div>
 
         <div class="log-form">
           <div class="row2">
             <div>
               <label class="flab" for="fCondition">Condition / grade</label>
               <select id="fCondition">
-                <option>Near Mint</option><option>Lightly Played</option><option>Moderately Played</option>
+                <option>Raw</option><option>Near Mint</option><option>Lightly Played</option><option>Moderately Played</option>
                 <option>Heavily Played</option><option>Damaged</option>
                 <option>PSA 10</option><option>PSA 9</option><option>PSA 8</option>
                 <option>BGS 10</option><option>BGS 9.5</option><option>BGS 9</option>
@@ -440,8 +461,8 @@
     <a href="https://www.instagram.com/elitetrading.club/" target="_blank" rel="noopener noreferrer">Instagram @elitetrading.club</a>
   </footer>
 
-  <script src="/inventory.js?v=8" defer></script>
+  <script src="/inventory.js?v=9" defer></script>
   <script src="/retro.js?v=2" defer></script>
-  <script src="/elite.js?v=1" defer></script>
+  <script src="/elite.js?v=2" defer></script>
 </body>
 </html>

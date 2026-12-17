@@ -28,7 +28,7 @@ const store = require("./_store");
 const supabase = require("./_supabase");
 
 const CONDITIONS = [
-  "Near Mint", "Lightly Played", "Moderately Played",
+  "Raw", "Near Mint", "Lightly Played", "Moderately Played",
   "Heavily Played", "Damaged", "Graded",
   "PSA 10", "PSA 9", "PSA 8", "BGS 10", "BGS 9.5", "BGS 9",
 ];

@@ -1,15 +1,17 @@
 /* Elite mode toggle + top points pill + bottom pill nav + home hero carousel.
-   Third theme: modern black/gold (default) · red-button retro · Elite.
-   Choice persists; Elite and retro are mutually exclusive. */
+   Elite is the DEFAULT theme. Modern black/gold and red-button retro stay
+   switchable; an explicit saved choice persists. Elite/retro exclusive. */
 (function () {
   "use strict";
   var KEY = "etc-theme"; // modern | retro | elite
   function theme() {
     try {
       var t = localStorage.getItem(KEY);
-      if (t) return t;
-      return localStorage.getItem("etc-retro") === "1" ? "retro" : "modern";
-    } catch (e) { return "modern"; }
+      if (t === "elite" || t === "modern" || t === "retro") return t;
+      // No explicit choice yet: Elite is the default for everyone.
+      // (etc-retro="1" only exists if retro was explicitly switched on.)
+      return localStorage.getItem("etc-retro") === "1" ? "retro" : "elite";
+    } catch (e) { return "elite"; }
   }
   function setTheme(t) {
     try {
@@ -109,18 +111,25 @@
   /* Apply persisted theme (retro.js also reads etc-retro for its own UI) */
   document.body.classList.toggle("elite", theme() === "elite");
   paintBtn();
-  /* Red button (retro.js) flips etc-retro; keep themes mutually exclusive. */
+  /* Red button (retro.js) flips etc-retro; keep themes mutually exclusive.
+     Leaving retro returns to the theme you were on (Elite by default). */
+  var preRetro = null;
   document.addEventListener("click", function (e) {
-    if (e.target.closest && e.target.closest(".etc-red-button")) {
-      setTimeout(function () {
-        var retroOn = document.body.classList.contains("retro");
-        try {
-          localStorage.setItem(KEY, retroOn ? "retro" : "modern");
-          localStorage.setItem("etc-retro", retroOn ? "1" : "0");
-        } catch (err) {}
-        document.body.classList.remove("elite");
-        paintBtn();
-      }, 0);
-    }
-  });
+    if (!e.target.closest) return;
+    var red = e.target.closest(".etc-red-button");
+    var close = e.target.closest('[data-win="close"]');
+    if (!red && !close) return;
+    if (red && !document.body.classList.contains("retro")) preRetro = theme();
+    setTimeout(function () {
+      var retroOn = document.body.classList.contains("retro");
+      var next = retroOn ? "retro"
+        : (preRetro && preRetro !== "retro" ? preRetro : "elite");
+      try {
+        localStorage.setItem(KEY, next);
+        localStorage.setItem("etc-retro", retroOn ? "1" : "0");
+      } catch (err) {}
+      document.body.classList.toggle("elite", next === "elite");
+      paintBtn();
+    }, 0);
+  }, true);
 })();

@@ -467,7 +467,7 @@
   }
 
   // ---------- detail: tap a possibility -> prices + activity by place ----------
-  var GRADES = ["Near Mint", "Lightly Played", "Moderately Played",
+  var GRADES = ["Raw", "Near Mint", "Lightly Played", "Moderately Played",
     "Heavily Played", "Damaged",
     "PSA 10", "PSA 9", "PSA 8", "BGS 10", "BGS 9.5", "BGS 9"];
   function isGraded(g) { return /^(PSA|BGS) /.test(g || ""); }
@@ -500,13 +500,28 @@
     $("fCondition").value = g;
     renderGradeChips();
     var src = gradeSource(g);
-    if (src) state.actTab = src;
+    // No extra clicks: tapping a grade opens its Activity right below.
+    // Graded -> PSA/Beckett tab; Raw/condition -> TCGplayer sales.
+    state.actTab = src || "tcgplayer";
     if (state.selected && state.marketRaw) {
       renderMarket(state.selected, state.marketRaw);
       renderPresets();
       applyDefaultOffer();
-      // Graded activity comes from eBay sold for that exact grade.
-      if (src) loadGradedActivity(state.selected, g);
+      if (src) {
+        // Show loading in the panel now; exact-grade sales replace it.
+        state.actNotes[src] = "Loading " + g + " sales…";
+        renderActivity();
+        loadGradedActivity(state.selected, g);
+      }
+    } else {
+      renderActivity();
+    }
+    var panel = $("actPanel");
+    if (panel) {
+      var r = panel.getBoundingClientRect();
+      if (r.top > window.innerHeight - 120) {
+        panel.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     }
   }
   $("fCondition").addEventListener("change", function () {
@@ -536,6 +551,7 @@
           .replace(/^BECKETT/, "BGS").replace(/\s+/g, " ").trim()
       : null;
     state.grade = GRADES.indexOf(slab) >= 0 ? slab : "Near Mint";
+    state.actTab = gradeSource(state.grade) || "tcgplayer";
     $("fCondition").value = state.grade;
     // One obvious path: possibilities list -> this detail screen.
     $("matchBox").classList.add("hidden");
@@ -557,6 +573,9 @@
     renderGradeChips();
     renderDestChips();
     renderActTabs();
+    $("actTitle").textContent = "Activity · " + state.grade;
+    $("actSummary").textContent = "";
+    $("salesChart").innerHTML = "";
     $("activityList").innerHTML =
       '<div class="notice"><span class="spin"></span>Loading activity…</div>';
     $("sources").innerHTML =
@@ -598,7 +617,7 @@
       state.activity = state.activity.filter(function (a) { return a.source !== src; });
       (ebay.sales || []).forEach(function (s) {
         state.activity.push({
-          source: src, date: s.date || null, price: s.price,
+          source: src, grade: grade, date: s.date || null, price: s.price,
           what: grade + " · eBay sold", type: "Sale", url: s.url || ebay.url,
         });
       });
@@ -642,17 +661,89 @@
     return isNaN(dt) ? s : dt.toLocaleDateString("en-US",
       { month: "short", day: "numeric", year: "numeric" });
   }
+  // Rows for the open tab, filtered to the tapped grade where data allows.
+  function activityRows() {
+    var tab = state.actTab, g = state.grade;
+    var rows = state.activity.filter(function (a) {
+      return tab === "all" || a.source === tab;
+    });
+    if ((tab === "psa" || tab === "beckett") && isGraded(g)) {
+      // Only sales for the exact tapped grade (PSA 9 ≠ PSA 10 rows).
+      rows = rows.filter(function (a) { return a.grade === g; });
+    }
+    if (tab === "tcgplayer" && g !== "Raw" && !isGraded(g)) {
+      var match = rows.filter(function (a) { return a.condition === g; });
+      if (match.length) rows = match;
+    }
+    return rows.slice().sort(function (a, b) {
+      return String(b.date || "9999").localeCompare(String(a.date || "9999"));
+    });
+  }
+  // Compact last-sales chart (real dated sales only; no invented points).
+  function renderSalesChart(rows) {
+    var box = $("salesChart"), sum = $("actSummary");
+    if (!box) return;
+    var pts = rows.filter(function (a) {
+      return a.date && a.price != null && isFinite(a.price);
+    }).slice().sort(function (a, b) {
+      return String(a.date).localeCompare(String(b.date));
+    });
+    var tabName = { all: "all places", tcgplayer: "TCGplayer", ebay: "eBay",
+      pricecharting: "PriceCharting", psa: "PSA", beckett: "Beckett" }[state.actTab];
+    $("actTitle").textContent = "Activity · " + state.grade;
+    if (!pts.length) {
+      box.innerHTML = '<div class="chart-note">No dated ' + esc(state.grade) +
+        " sales came back from " + esc(tabName) +
+        " to chart — see the notes and links below.</div>";
+      sum.textContent = "";
+      return;
+    }
+    var prices = pts.map(function (a) { return Number(a.price); });
+    var last = pts[pts.length - 1];
+    var med = median(prices);
+    sum.innerHTML = "Last " + money(last.price) + " · " + esc(fmtDate(last.date)) +
+      "<br>" + pts.length + " sales · median " + money(med);
+    var W = 340, H = 118, L = 44, R = 8, T = 10, B = 20;
+    var min = Math.min.apply(null, prices), max = Math.max.apply(null, prices);
+    if (min === max) { min *= 0.9; max *= 1.1; }
+    var pad = (max - min) * 0.12; min -= pad; max += pad;
+    var t0 = new Date(String(pts[0].date).slice(0, 10) + "T12:00:00").getTime();
+    var t1 = new Date(String(last.date).slice(0, 10) + "T12:00:00").getTime();
+    function X(a) {
+      var t = new Date(String(a.date).slice(0, 10) + "T12:00:00").getTime();
+      return t1 > t0 ? L + (t - t0) / (t1 - t0) * (W - L - R) : (L + W - R) / 2;
+    }
+    function Y(v) { return T + (1 - (v - min) / (max - min)) * (H - T - B); }
+    var coords = pts.map(function (a) {
+      return X(a).toFixed(1) + "," + Y(Number(a.price)).toFixed(1);
+    });
+    var svg = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Last ' +
+      esc(state.grade) + " sales chart, " + pts.length + ' sales">';
+    svg += '<text class="axis" x="0" y="' + (Y(max - pad) + 3) + '">' + money(max - pad) + "</text>";
+    svg += '<text class="axis" x="0" y="' + (Y(min + pad) + 3) + '">' + money(min + pad) + "</text>";
+    if (pts.length > 1) {
+      svg += '<polygon class="ar" points="' + L + "," + (H - B) + " " +
+        coords.join(" ") + " " + (W - R) + "," + (H - B) + '"/>';
+      svg += '<polyline class="ln" points="' + coords.join(" ") + '"/>';
+    }
+    pts.forEach(function (a) {
+      svg += '<circle class="pt" r="3" cx="' + X(a).toFixed(1) + '" cy="' +
+        Y(Number(a.price)).toFixed(1) + '"><title>' + esc(fmtDate(a.date)) +
+        " · " + money(a.price) + "</title></circle>";
+    });
+    svg += '<text class="axis" x="' + L + '" y="' + (H - 5) + '">' +
+      esc(fmtDate(pts[0].date)) + "</text>";
+    svg += '<text class="axis" text-anchor="end" x="' + (W - R) + '" y="' +
+      (H - 5) + '">' + esc(fmtDate(last.date)) + "</text></svg>";
+    box.innerHTML = svg;
+  }
   function renderActivity() {
     renderActTabs();
     var tab = state.actTab;
-    var rows = state.activity
-      .filter(function (a) { return tab === "all" || a.source === tab; })
-      .slice()
-      .sort(function (a, b) {
-        return String(b.date || "9999").localeCompare(String(a.date || "9999"));
-      });
+    var rows = activityRows();
+    renderSalesChart(rows);
     var html = "";
-    if (tab !== "all" && state.actNotes[tab]) {
+    if (tab !== "all" && state.actNotes[tab] && !rows.length) {
       html += '<div class="notice">' + esc(state.actNotes[tab]) + "</div>";
     }
     if (tab === "all") {
@@ -721,7 +812,8 @@
     var nmMedian = tcg && tcg.history ? tcg.history.nearMint30dMedian : null;
     sales.forEach(function (s) {
       state.activity.push({
-        source: "tcgplayer", date: s.date || null, price: s.price,
+        source: "tcgplayer", condition: s.condition || null,
+        date: s.date || null, price: s.price,
         what: [s.condition, s.variant, s.quantity > 1 ? "qty " + s.quantity : "",
           s.shipping ? "+ " + money(s.shipping) + " ship" : ""]
           .filter(Boolean).join(" · "),
@@ -757,7 +849,7 @@
       ebayAmt = ebay.sales[0].price;
       ebay.sales.forEach(function (s) {
         state.activity.push({
-          source: "ebay", date: s.date || null, price: s.price,
+          source: "ebay", grade: "Raw", date: s.date || null, price: s.price,
           what: s.title || "Raw", type: "Sold", url: s.url || ebay.url,
         });
       });
@@ -836,7 +928,7 @@
         amt = d.sales[0].price;
         d.sales.forEach(function (s) {
           state.activity.push({
-            source: key, date: s.date || null, price: s.price,
+            source: key, grade: grade, date: s.date || null, price: s.price,
             what: s.title || grade, type: "Sold", url: s.url || d.url,
           });
         });
