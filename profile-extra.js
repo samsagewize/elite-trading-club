@@ -59,14 +59,14 @@
       }
       host.innerHTML = rows.map(function (r) {
         var medal = r.rank === 1 ? "🥇" : r.rank === 2 ? "🥈" : r.rank === 3 ? "🥉" : "#" + r.rank;
-        return '<div class="leader-row' + (r.me ? " me" : "") + '">' +
+        return '<a href="/trader?id='+r.id+'" style="text-decoration:none;color:inherit" class="leader-row' + (r.me ? " me" : "") + '">' +
           '<span class="leader-rank">' + medal + "</span>" +
           (r.avatar ? '<img class="leader-ava" src="' + esc(r.avatar) + '" alt="">'
             : '<img class="leader-ava" src="/img/ghost.png" alt="">') +
           '<span class="leader-name">' + esc(r.name) + (r.me ? " (you)" : "") +
             '<small>' + esc(r.tier) + " tier</small></span>" +
           '<span class="leader-stats"><b>' + r.cards + " cards</b><small>" +
-            money(r.value) + "</small></span></div>";
+            money(r.value) + "</small></span></a>";
       }).join("") +
       (d.me && d.me.rank > 50
         ? '<p class="hint">You are #' + d.me.rank + " of " + d.total + ".</p>" : "");

@@ -142,7 +142,7 @@
     ["/search", "Scan", icon('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>')],
     ["/inventory", "Stash", icon('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>')],
     ["/profile", "Rewards", icon('<rect x="4" y="10" width="16" height="4"/><path d="M6 14v7h12v-7M12 10v11M12 10a3 3 0 1 1 3-3c0 2-3 3-3 3zM12 10a3 3 0 1 0-3-3c0 2 3 3 3 3z"/>')],
-    ["/profile#refer", "Refer", icon('<circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M16 5.4a3.2 3.2 0 0 1 0 5.9M17.8 15.3c1.6.7 2.5 2.2 2.8 4.7"/>')],
+    ["/inbox", "Inbox", icon('<circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M16 5.4a3.2 3.2 0 0 1 0 5.9M17.8 15.3c1.6.7 2.5 2.2 2.8 4.7"/>')],
     ["/profile", "Profile", icon('<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>')],
   ];
   var nav = el("nav", "elite-nav");
@@ -150,7 +150,7 @@
   nav.innerHTML = NAV.map(function (n) {
     var on = (n[0] === path) ||
       (n[1] === "Profile" && path === "/profile" && location.hash !== "#refer") ||
-      (n[1] === "Refer" && location.hash === "#refer");
+      (n[1] === "Inbox" && path === "/inbox");
     if (n[1] === "Rewards" && path === "/profile") on = false;
     return '<a href="' + n[0] + '"' + (on ? ' class="on" aria-current="page"' : "") +
       ">" + n[2] + "<span>" + n[1] + "</span></a>";

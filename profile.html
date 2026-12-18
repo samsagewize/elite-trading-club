@@ -69,6 +69,7 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
     </section>
 
     <section id="dash" hidden>
+      <div style="display:flex;gap:8px;margin-bottom:10px"><a class="ig-btn" href="/inbox" style="flex:1;text-align:center;text-decoration:none">✉️ My inbox</a><button type="button" class="ig-btn" id="shareBinderBtn" style="flex:1">🔗 Share my binder</button></div>
       <a class="ig-btn continue" href="/inventory" style="display:block;text-align:center;text-decoration:none;margin-bottom:16px">＋ Add inventory</a>
       <section class="binder-wrap" id="binderWrap" aria-label="My binder">
         <h2 class="block-title" style="margin:4px 0 0">My binder</h2>
@@ -145,8 +146,9 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
 
   <script src="/profile.js?v=5" defer></script>
   <script src="/ghosts.js?v=4" defer></script>
-  <script src="/elite.js?v=9" defer></script>
-  <script src="/profile-extra.js?v=4" defer></script>
+  <script src="/elite.js?v=10" defer></script>
+  <script src="/profile-extra.js?v=5" defer></script>
   <script src="/binder.js?v=9" defer></script>
+  <script>document.addEventListener("click",function(e){if(e.target.id!=="shareBinderBtn")return;fetch("/api/auth").then(function(r){return r.json()}).then(function(d){if(!d.user)return;var u=location.origin+"/trader?id="+d.user.id;if(navigator.clipboard)navigator.clipboard.writeText(u);e.target.textContent="✅ Binder link copied";});});</script>
 </body>
 </html>

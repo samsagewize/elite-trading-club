@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <script>/* App launch opens homepage first (old installed icons start at /inventory) */
+  (function(){try{
+    var standalone=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+    if(!standalone)return;
+    var p=location.pathname.replace(/\/$/,"")||"/";
+    if(p==="/"||p==="/index.html"){sessionStorage.setItem("etc_home_first_done","1");return;}
+    if(sessionStorage.getItem("etc_home_first_done"))return;
+    sessionStorage.setItem("etc_home_first_done","1");
+    if(location.search||location.hash)return;
+    if(document.referrer){try{if(new URL(document.referrer).origin===location.origin)return;}catch(e){}}
+    location.replace("/");
+  }catch(e){}})();</script>
+  <title>Inbox · Elite Trading Club</title>
+  <meta name="description" content="Create a profile, log cards you bought or sold, and earn store perk points.">
+  <link rel="canonical" href="https://elite-trading-club.vercel.app/profile">
+  <meta name="theme-color" content="#0b0b0f">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Elite Trading Club">
+  <link rel="stylesheet" href="/styles.css?v=10">
+  <link rel="stylesheet" href="/elite.css?v=12">
+  <link rel="stylesheet" href="/binder.css?v=6">
+  <link rel="stylesheet" href="/social.css?v=1">
+<script>/* Kill stale service worker/caches (removed MODERN button kept reappearing) */
+(function(){try{
+if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister();});});}
+if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.delete(x);});});}
+}catch(e){}})();
+</script>
+</head>
+<body>
+
+  <main class="page"><div id="inbox"><p class="hint">Loading…</p></div></main>
+
+  <footer>
+    <a href="https://www.instagram.com/elitetrading.club/" target="_blank" rel="noopener noreferrer">Instagram @elitetrading.club</a>
+  </footer>
+
+  <script src="/ghosts.js?v=4" defer></script>
+  <script src="/elite.js?v=10" defer></script>
+  <script src="/inbox.js?v=1" defer></script>
+</body>
+</html>
