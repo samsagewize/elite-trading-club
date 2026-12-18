@@ -517,6 +517,9 @@
     return "https://www.ebay.com/sch/i.html?_nkw=" + encodeURIComponent(query) +
       (sold ? "&LH_Sold=1&LH_Complete=1" : "&LH_BIN=1") + "&_sop=13&_ipg=60";
   }
+  function collectrUrl(query) {
+    return "https://app.getcollectr.com/search?query=" + encodeURIComponent(query);
+  }
   function cardQuery(p, extra) {
     var gameWord = state.game === "onepiece" ? "one piece" : "pokemon";
     return [gameWord, p.name.replace(/\s*\([^)]*\)\s*$/, ""), p.number, extra]
@@ -828,7 +831,7 @@
     state.activity = [];
     state.actNotes = {};
     state.actLinks = {
-      tcgplayer: p.url ? [{ label: "TCGplayer card page", url: p.url }] : [],
+      tcgplayer: p.url ? [{ label: "TCGplayer card page", url: p.url }, { label: "Collectr price check", url: collectrUrl(cardQuery(p)) }] : [{ label: "Collectr price check", url: collectrUrl(cardQuery(p)) }],
       ebay: [
         { label: "eBay sold", url: ebayUrl(cardQuery(p), true) },
         { label: "eBay active listings", url: ebayUrl(cardQuery(p), false) },
@@ -837,10 +840,12 @@
         { label: "TCGplayer PSA listings", url: "https://www.tcgplayer.com/search/all/product?q=" + encodeURIComponent(cardQuery(p, gradeSource(state.grade) === "psa" ? state.grade : "PSA 10")) },
         { label: "eBay PSA sold", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "psa" ? state.grade : "PSA 10"), true) },
         { label: "eBay PSA listings", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "psa" ? state.grade : "PSA 10"), false) },
+        { label: "Collectr PSA price check", url: collectrUrl(cardQuery(p, gradeSource(state.grade) === "psa" ? state.grade : "PSA 10")) },
       ],
       beckett: [
         { label: "eBay Beckett sold", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "beckett" ? state.grade : "BGS 9.5"), true) },
         { label: "eBay Beckett listings", url: ebayUrl(cardQuery(p, gradeSource(state.grade) === "beckett" ? state.grade : "BGS 9.5"), false) },
+        { label: "Collectr Beckett price check", url: collectrUrl(cardQuery(p, gradeSource(state.grade) === "beckett" ? state.grade : "BGS 9.5")) },
       ],
       pricecharting: [],
     };
@@ -1557,6 +1562,10 @@
     var q = [it.name, it.number, it.condition].filter(Boolean).join(" ");
     return "https://www.tcgplayer.com/search/all/product?q=" + encodeURIComponent(q);
   }
+  function collectrSearch(it) {
+    var q = [it.name, it.number, it.condition].filter(Boolean).join(" ");
+    return "https://app.getcollectr.com/search?query=" + encodeURIComponent(q);
+  }
   function ebaySearch(it, sold) {
     var q = [it.name, it.number, it.condition].filter(Boolean).join(" ");
     return "https://www.ebay.com/sch/i.html?_nkw=" + encodeURIComponent(q) +
@@ -1782,7 +1791,7 @@
       $("eGradedLabel").textContent = cond + " value ($) — your number";
       $("eGradedHint").textContent =
         "No free " + cond.split(" ")[0] + " price feed exists, so this is your number — " +
-        "check eBay / TCGplayer, then type it. " +
+        "check eBay / TCGplayer / Collectr, then type it. " +
         (it.marketPrice != null ? "Raw (ungraded) market is " + money(it.marketPrice) + "." : "");
       var q = Object.assign({}, it, { condition: cond });
       $("eEbaySold").href = ebaySearch(q, true);
@@ -1791,6 +1800,8 @@
       $("eEbayList").textContent = "▶ eBay " + cond + " listings";
       $("eTcgGraded").href = tcgSearch(q);
       $("eTcgGraded").textContent = "▶ TCGplayer " + cond + " listings";
+      var ec = $("eCollectr");
+      if (ec) { ec.href = collectrSearch(q); ec.textContent = "▶ Collectr " + cond + " price check"; }
     }
   }
   function askHint(it) {

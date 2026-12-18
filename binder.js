@@ -208,7 +208,7 @@
       (isGraded(e.condition)
         ? '<p class="bedit-label">' + esc(e.condition) + ' prices</p>' +
           '<p class="bedit-msg">No free ' + esc(e.condition.split(" ")[0]) +
-          ' price feed exists — check eBay / TCGplayer, then type your value below.</p>' +
+          ' price feed exists — check eBay / TCGplayer / Collectr, then type your value below.</p>' +
           '<a class="go" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?_nkw=' +
           encodeURIComponent([e.name, e.number, e.condition].filter(Boolean).join(" ")) +
           '&LH_Sold=1&LH_Complete=1">▶ eBay ' + esc(e.condition) + ' SOLD prices</a>' +
@@ -217,7 +217,10 @@
           '&LH_BIN=1">▶ eBay ' + esc(e.condition) + ' listings</a>' +
           '<a class="alt" target="_blank" rel="noopener" href="https://www.tcgplayer.com/search/all/product?q=' +
           encodeURIComponent([e.name, e.number, e.condition].filter(Boolean).join(" ")) +
-          '">▶ TCGplayer ' + esc(e.condition) + ' listings</a>'
+          '">▶ TCGplayer ' + esc(e.condition) + ' listings</a>' +
+          '<a class="alt" target="_blank" rel="noopener" href="https://app.getcollectr.com/search?query=' +
+          encodeURIComponent([e.name, e.number, e.condition].filter(Boolean).join(" ")) +
+          '">▶ Collectr ' + esc(e.condition) + ' price check</a>'
         : "") +
       '<p class="bedit-label">Condition / grade</p>' +
       '<div class="bedit-chips" role="group" aria-label="Condition or grade">' +
