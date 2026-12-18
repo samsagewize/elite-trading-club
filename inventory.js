@@ -327,6 +327,51 @@
     });
   }
 
+  // Type-the-name fallback: photo couldn't find it -> type name (number optional),
+  // then the exact same possibilities -> tap exact -> activity -> buy/sell flow.
+  function openManual(focusIt) {
+    $("manualBox").classList.remove("hidden");
+    $("manualToggle").setAttribute("aria-expanded", "true");
+    if (focusIt !== false) $("manualQuery").focus();
+  }
+  function typeNameHtml(heading, prefill) {
+    return '<div class="type-name">' +
+      "<h3>" + esc(heading || "Type the card name") + "</h3>" +
+      "<p>Name is enough — add the card number if you know it.</p>" +
+      '<div class="row">' +
+      '<input class="tn-name" type="search" inputmode="search" autocomplete="off" ' +
+      'placeholder="Card name" aria-label="Card name" enterkeyhint="search" value="' +
+      esc(prefill || "") + '">' +
+      '<input class="tn-num" type="search" inputmode="search" autocomplete="off" ' +
+      'placeholder="Number?" aria-label="Card number (optional)" enterkeyhint="search">' +
+      "</div>" +
+      '<button type="button" class="go-btn tn-go">Find my card</button></div>';
+  }
+  function bindTypeName(root) {
+    if (!root) return;
+    var nameEl = root.querySelector(".tn-name");
+    var numEl = root.querySelector(".tn-num");
+    var goEl = root.querySelector(".tn-go");
+    if (!nameEl || !goEl) return;
+    function go() {
+      var name = nameEl.value.trim();
+      var num = numEl ? numEl.value.trim() : "";
+      if (!name && !num) { nameEl.focus(); return; }
+      state.identified = null;
+      state.typedNumber = num || null;
+      $("identifyNote").innerHTML = "";
+      $("manualQuery").value = name;
+      if ($("manualNumber")) $("manualNumber").value = num;
+      searchMarket([name, num].filter(Boolean).join(" "));
+    }
+    goEl.addEventListener("click", go);
+    [nameEl, numEl].forEach(function (el) {
+      if (el) el.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") go();
+      });
+    });
+  }
+
   async function onPhoto(ev) {
     var file = ev.target.files && ev.target.files[0];
     ev.target.value = "";
@@ -364,29 +409,39 @@
           ". Confirm the exact match.</div>";
         notice($("identifyMsg"), "");
         var q = d.query || [d.card.name, d.card.number].filter(Boolean).join(" ");
-        $("manualQuery").value = q;
+        state.typedNumber = null;
+        $("manualQuery").value = d.card.name || "";
+        if ($("manualNumber")) $("manualNumber").value = d.card.number || "";
         searchMarket(q, d.queries);
       } else {
         $("photoPreview").innerHTML = "";
         notice($("identifyMsg"),
-          (d.error || "Couldn't read that one.") +
-          " Type the name and number below and search — same market, same flow.", "err");
-        $("manualQuery").focus();
+          (d.error || "Couldn't find that card from the photo.") +
+          " Type the card name below — same prices, same flow.", "err");
+        openManual();
       }
     } catch (e) {
       $("photoPreview").innerHTML = "";
-      notice($("identifyMsg"), e.message + " Type the name and number below instead.", "err");
+      notice($("identifyMsg"),
+        e.message + " Type the card name below instead.", "err");
+      openManual();
     }
   }
   $("photoInput").addEventListener("change", onPhoto);
   $("uploadInput").addEventListener("change", onPhoto);
 
   function manualSearch() {
-    var q = $("manualQuery").value.trim();
-    if (!q) { notice($("identifyMsg"), "Type a card name (number helps a lot).", "err"); return; }
+    var name = $("manualQuery").value.trim();
+    var num = $("manualNumber") ? $("manualNumber").value.trim() : "";
+    if (!name && !num) {
+      notice($("identifyMsg"), "Type the card name — number is optional.", "err");
+      $("manualQuery").focus();
+      return;
+    }
     state.identified = null;
+    state.typedNumber = num || null;
     $("identifyNote").innerHTML = "";
-    searchMarket(q);
+    searchMarket([name, num].filter(Boolean).join(" "));
   }
   $("manualToggle").addEventListener("click", function () {
     var open = $("manualBox").classList.toggle("hidden") === false;
@@ -395,6 +450,9 @@
   });
   $("manualBtn").addEventListener("click", manualSearch);
   $("manualQuery").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") manualSearch();
+  });
+  if ($("manualNumber")) $("manualNumber").addEventListener("keydown", function (e) {
     if (e.key === "Enter") manualSearch();
   });
   $("backToHome").addEventListener("click", function () { show("home"); });
@@ -462,7 +520,7 @@
         });
       });
       // Exact number matches first, then priced, then the rest.
-      var num = state.identified && state.identified.number;
+      var num = (state.identified && state.identified.number) || state.typedNumber;
       merged.sort(function (a, b) {
         var an = num && a.number === num ? 0 : 1, bn = num && b.number === num ? 0 : 1;
         if (an !== bn) return an - bn;
@@ -470,9 +528,13 @@
       });
       state.matches = merged.slice(0, 24);
       if (!state.matches.length) {
+        $("matchBox").classList.remove("hidden");
         $("matches").innerHTML =
-          '<div class="notice err">No TCGplayer matches for “' + esc(query) +
-          '”. Go back and check the spelling, or add the card number.</div>';
+          '<div class="notice err">Couldn\'t find “' + esc(query) + '”.</div>' +
+          typeNameHtml("Type the card name", $("manualQuery").value.trim());
+        bindTypeName($("matches").querySelector(".type-name"));
+        var tn = $("matches").querySelector(".tn-name");
+        if (tn) tn.focus();
         return;
       }
       state.selected = null;
@@ -481,7 +543,11 @@
       renderMatches();
       window.scrollTo(0, 0);
     } catch (e) {
-      $("matches").innerHTML = '<div class="notice err">' + esc(e.message) + "</div>";
+      $("matchBox").classList.remove("hidden");
+      $("matches").innerHTML =
+        '<div class="notice err">' + esc(e.message) + "</div>" +
+        typeNameHtml("Type the card name", $("manualQuery").value.trim());
+      bindTypeName($("matches").querySelector(".type-name"));
     }
   }
 
@@ -497,10 +563,27 @@
         '<div class="tap-hint">Tap for prices &amp; activity ›</div></div>' +
         '<div class="pr">' + (p.marketPrice != null ? money(p.marketPrice) + " market" : "No market price") + "</div>" +
         "</button>";
-    }).join("");
+    }).join("") +
+      '<button type="button" class="type-name-link" id="typeNameLink" aria-expanded="false">' +
+      "Not your card? Type the card name</button>" +
+      '<div class="hidden" id="typeNameBox">' +
+      typeNameHtml("Type the card name", "") + "</div>";
     Array.prototype.forEach.call($("matches").querySelectorAll(".match"), function (el) {
       el.addEventListener("click", function () { selectMatch(Number(el.dataset.i)); });
     });
+    var tnLink = $("typeNameLink"), tnBox = $("typeNameBox");
+    if (tnLink && tnBox) {
+      bindTypeName(tnBox.querySelector(".type-name"));
+      tnLink.addEventListener("click", function () {
+        var open = tnBox.classList.toggle("hidden") === false;
+        tnLink.setAttribute("aria-expanded", open ? "true" : "false");
+        if (open) {
+          var n = tnBox.querySelector(".tn-name");
+          if (n) n.focus();
+          tnBox.scrollIntoView({ block: "nearest" });
+        }
+      });
+    }
   }
 
   // ---------- detail: tap a possibility -> prices + activity by place ----------
@@ -1210,7 +1293,7 @@
     pushLine(line);
     notice($("logMsg"), "");
     state.selected = null; state.matches = []; state.identified = null;
-    $("manualQuery").value = "";
+    $("manualQuery").value = ""; if ($("manualNumber")) $("manualNumber").value = ""; state.typedNumber = null;
     $("photoPreview").innerHTML = "";
     $("identifyNote").innerHTML = "";
     if (scanNext) show("home");
@@ -1284,7 +1367,7 @@
       var ptsNote = pointsNote(d);
       var addedName = line.card.name;
       state.selected = null; state.matches = []; state.identified = null;
-      $("manualQuery").value = "";
+      $("manualQuery").value = ""; if ($("manualNumber")) $("manualNumber").value = ""; state.typedNumber = null;
       $("photoPreview").innerHTML = "";
       $("identifyNote").innerHTML = "";
       notice($("logMsg"), "");
@@ -2374,8 +2457,8 @@
         setGame(params.get("game") || "pokemon");
         $("manualQuery").value = q;
         if (state.user) searchMarket(q);
-        else notice($("identifyMsg"),
-          "Create your profile, then tap Search — " + q + " is ready to add.", "ok");
+        else { openManual(false); notice($("identifyMsg"),
+          "Create your profile, then tap Find my card — " + q + " is ready to add.", "ok"); }
       }
     } catch (e) {}
   });

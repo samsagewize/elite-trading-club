@@ -84,6 +84,25 @@
     #matches .match.sel{border-color:var(--cyan);background:rgba(59,184,240,.08)}
     #matches .match{min-height:78px}
     #matches .tap-hint{color:var(--cyan);font-size:.78rem;font-weight:700;margin-top:2px}
+    /* type-the-name fallback (photo couldn't find it) */
+    .type-name{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#101016}
+    .type-name h3{margin:0 0 4px;font-size:1rem;font-weight:800}
+    .type-name p{margin:0 0 10px;color:var(--muted);font-size:.85rem}
+    .type-name .row{display:flex;gap:8px}
+    .type-name input{min-height:48px;border-radius:12px;border:1px solid rgba(255,255,255,.18);
+      background:#0b0b0f;color:var(--text);font:inherit;padding:0 12px;min-width:0}
+    .type-name .tn-name{flex:1}
+    .type-name .tn-num{width:104px;flex:0 0 104px}
+    .type-name .tn-go{width:100%;margin-top:8px;min-height:48px}
+    .type-name-link{display:block;margin:12px auto 2px;background:none;border:0;color:var(--cyan);
+      font:inherit;font-weight:700;font-size:.9rem;cursor:pointer;padding:8px}
+    #manualBox .tn-label{display:block;font-weight:800;margin:0 0 8px}
+    #manualBox .row{display:flex;gap:8px;margin-bottom:8px}
+    #manualBox .row input{min-height:48px;border-radius:12px;border:1px solid rgba(255,255,255,.18);
+      background:#0b0b0f;color:var(--text);font:inherit;padding:0 12px;min-width:0}
+    #manualQuery{flex:1}
+    #manualNumber{width:104px;flex:0 0 104px}
+    #manualBtn{width:100%;min-height:48px}
     .step-label{color:var(--muted);font-size:.8rem;font-weight:700;letter-spacing:.06em;
       text-transform:uppercase;margin:16px 0 6px}
     .card-head{display:flex;gap:16px;align-items:center;margin:14px 0 4px}
@@ -347,14 +366,14 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
       <div id="photoPreview"></div>
       <div id="identifyMsg" role="status" aria-live="polite"></div>
 
-      <p class="hint center"><button type="button" class="back" id="manualToggle" aria-expanded="false">No photo? Search instead</button></p>
+      <p class="hint center"><button type="button" class="back" id="manualToggle" aria-expanded="false">Can't find it? Type the card name</button></p>
       <div class="hero-search hidden" id="manualBox">
-        <div class="field">
-          <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
-          <label for="manualQuery" class="sr-only">Card name or number</label>
-          <input id="manualQuery" type="search" inputmode="search" placeholder="No photo? Type name or number" enterkeyhint="search">
-          <button type="button" class="go-btn" id="manualBtn">Search</button>
+        <label class="tn-label" for="manualQuery">Type the card name</label>
+        <div class="row">
+          <input id="manualQuery" type="search" inputmode="search" placeholder="Card name — e.g. Dracule Mihawk" enterkeyhint="search" autocomplete="off">
+          <input id="manualNumber" type="search" inputmode="search" placeholder="Number?" aria-label="Card number (optional)" enterkeyhint="search" autocomplete="off">
         </div>
+        <button type="button" class="go-btn" id="manualBtn">Find my card</button>
         <div class="game-toggle" role="radiogroup" aria-label="Game">
           <button type="button" class="chip" role="radio" aria-checked="true" data-game="pokemon">Pokémon</button>
           <button type="button" class="chip" role="radio" aria-checked="false" data-game="onepiece">One Piece</button>
@@ -687,7 +706,7 @@ if(window.caches){caches.keys().then(function(k){k.forEach(function(x){caches.de
     <a href="https://www.instagram.com/elitetrading.club/" target="_blank" rel="noopener noreferrer">Instagram @elitetrading.club</a>
   </footer>
 
-  <script src="/inventory.js?v=19" defer></script>
+  <script src="/inventory.js?v=20" defer></script>
   <script src="/elite.js?v=9" defer></script>
 </body>
 </html>
