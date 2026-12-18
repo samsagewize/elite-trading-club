@@ -518,7 +518,13 @@
       (sold ? "&LH_Sold=1&LH_Complete=1" : "&LH_BIN=1") + "&_sop=13&_ipg=60";
   }
   function collectrUrl(query) {
-    return "https://app.getcollectr.com/search?query=" + encodeURIComponent(query);
+    // Collectr search lives at the root (/?query=); /search 404s.
+    // Grade/game words zero out results, so search name + number only.
+    var q = String(query || "")
+      .replace(/\b(PSA|BGS)\s*\d+(\.\d+)?\b/gi, "")
+      .replace(/^\s*(one piece|pokemon)\s+/i, "")
+      .replace(/\s+/g, " ").trim();
+    return "https://app.getcollectr.com/?query=" + encodeURIComponent(q);
   }
   function cardQuery(p, extra) {
     var gameWord = state.game === "onepiece" ? "one piece" : "pokemon";
@@ -1563,8 +1569,10 @@
     return "https://www.tcgplayer.com/search/all/product?q=" + encodeURIComponent(q);
   }
   function collectrSearch(it) {
-    var q = [it.name, it.number, it.condition].filter(Boolean).join(" ");
-    return "https://app.getcollectr.com/search?query=" + encodeURIComponent(q);
+    // Root search path; grade in the query returns zero Collectr results.
+    var q = [String(it.name || "").replace(/\s*\([^)]*\)\s*$/, ""), it.number]
+      .filter(Boolean).join(" ");
+    return "https://app.getcollectr.com/?query=" + encodeURIComponent(q);
   }
   function ebaySearch(it, sold) {
     var q = [it.name, it.number, it.condition].filter(Boolean).join(" ");

@@ -218,8 +218,8 @@
           '<a class="alt" target="_blank" rel="noopener" href="https://www.tcgplayer.com/search/all/product?q=' +
           encodeURIComponent([e.name, e.number, e.condition].filter(Boolean).join(" ")) +
           '">▶ TCGplayer ' + esc(e.condition) + ' listings</a>' +
-          '<a class="alt" target="_blank" rel="noopener" href="https://app.getcollectr.com/search?query=' +
-          encodeURIComponent([e.name, e.number, e.condition].filter(Boolean).join(" ")) +
+          '<a class="alt" target="_blank" rel="noopener" href="https://app.getcollectr.com/?query=' +
+          encodeURIComponent([String(e.name || "").replace(/\s*\([^)]*\)\s*$/, ""), e.number].filter(Boolean).join(" ")) +
           '">▶ Collectr ' + esc(e.condition) + ' price check</a>'
         : "") +
       '<p class="bedit-label">Condition / grade</p>' +
